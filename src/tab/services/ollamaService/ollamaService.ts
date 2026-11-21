@@ -265,9 +265,10 @@ function splitInlineThinking (raw: string, final: boolean): {thinking: string; r
         const body = text.slice(open.length).replace(label ?? /^/, "");
         const end = body.indexOf(close);
 
-        return end === -1
-            ? {thinking: body.trim(), reply: ""}
-            : {thinking: body.slice(0, end).trim(), reply: body.slice(end + close.length).trimStart()};
+        // A complete reply whose closing marker never came had no thinking: MedGemma opens some answers with the marker alone.
+        if (end === -1) return final ? {thinking: "", reply: body.trim()} : {thinking: body.trim(), reply: ""};
+
+        return {thinking: body.slice(0, end).trim(), reply: body.slice(end + close.length).trimStart()};
     }
 
     return {thinking: "", reply: raw};
