@@ -130,7 +130,7 @@ export class OllamaService {
                     success: true,
                     final: false,
                     reply,
-                    thinking: (fullThinking + inlineThinking) || undefined
+                    thinking: joinThinking(fullThinking, inlineThinking)
                 };
             }
 
@@ -140,7 +140,7 @@ export class OllamaService {
                 success: true,
                 final: true,
                 reply,
-                thinking: (fullThinking + inlineThinking) || undefined,
+                thinking: joinThinking(fullThinking, inlineThinking),
                 ...(promptEvalCount !== undefined ? {promptEvalCount} : {}),
                 ...(evalCount !== undefined ? {evalCount} : {})
             };
@@ -246,8 +246,9 @@ export class OllamaService {
 
 // Models whose Ollama template doesn't declare thinking write it into the reply between their own markers.
 const INLINE_THINKING_FORMATS: {open: string; close: string; label?: RegExp}[] = [
-    // MedGemma 1.5: "<unused94> thought\n…<unused95>answer".
-    {open: "<unused94>", close: "<unused95>", label: /^\s*thought\b/},
+    // MedGemma 1.5 (4B): "<unused94> thought …<unused95>answer". The label is a lowercase "thought" before a space, a line
+    // break or the closing marker, so an answer after the marker alone ("Thought patterns…", "thought-provoking…") isn't.
+    {open: "<unused94>", close: "<unused95>", label: /^\s*thought(?=\s|<unused95>|$)/},
     // DeepSeek-R1-style models.
     {open: "<think>", close: "</think>"},
 ];
@@ -262,16 +263,26 @@ function splitInlineThinking (raw: string, final: boolean): {thinking: string; r
 
         if (!text.startsWith(open)) continue;
 
-        const body = text.slice(open.length).replace(label ?? /^/, "");
+        const afterOpen = text.slice(open.length);
+        const body = label ? afterOpen.replace(label, "") : afterOpen;
+        const bareMarker = label !== undefined && !label.test(afterOpen);
         const end = body.indexOf(close);
 
-        // A complete reply whose closing marker never came had no thinking: MedGemma opens some answers with the marker alone.
-        if (end === -1) return final ? {thinking: "", reply: body.trim()} : {thinking: body.trim(), reply: ""};
+        // A complete reply whose closing marker never came: MedGemma's marker alone, with no label after it, opens some
+        // of its answers, so that's all reply. Anything else (a <think> block, MedGemma's labelled thought) is thinking
+        // cut short, by the token limit say, and stays thinking.
+        if (end === -1) return final && bareMarker ? {thinking: "", reply: body.trim()} : {thinking: body.trim(), reply: ""};
 
         return {thinking: body.slice(0, end).trim(), reply: body.slice(end + close.length).trimStart()};
     }
 
     return {thinking: "", reply: raw};
+}
+
+// The server's thinking and the thinking written into the reply, a blank line apart, so one's last sentence doesn't
+// run into the other's first.
+function joinThinking (fromServer: string, inline: string): string | undefined {
+    return [fromServer, inline].filter(Boolean).join("\n\n") || undefined;
 }
 
 function extractImages (content: string): string[] {
