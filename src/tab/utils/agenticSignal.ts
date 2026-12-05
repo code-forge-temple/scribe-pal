@@ -8,7 +8,7 @@
 import {EXTENSION_NAME} from "../../common/constants";
 import {ATTACHED_TAG, CAPTURED_IMAGE_TAG, CAPTURED_TAG} from "./constants";
 import {CommandBody, CommandRun, FileData} from "./types";
-import {FetchCommandsResponse} from "../services/agenticSignalService/types";
+import {AgenticSignalCommand, FetchCommandsResponse} from "../services/agenticSignalService/types";
 
 export const AGENTIC_SIGNAL_URL_STORAGE_KEY = "agenticSignalUrl";
 export const AGENTIC_SIGNAL_TOKEN_STORAGE_KEY = "agenticSignalToken";
@@ -173,4 +173,44 @@ export const commandReplySystemPrompt = ({command, description, request}: Comman
     return `You are ${EXTENSION_NAME}. You ran the workflow /${command}${what} for the user's request "${asked}", and its result is in the last message.`
         + " Answer that request from it: clear and well structured, in Markdown, keeping any sources (with their URLs) the result cites."
         + " Say nothing the result doesn't support.";
+};
+
+const COMMAND_SUGGESTION_LANGUAGE = "command";
+
+export const chatCommandsPrompt = (commands: AgenticSignalCommand[]): string => {
+    const list = commands.map(({command, description}) => `- /${command}${description ? `: ${description}` : ""}`).join("\n");
+    const fence = "```";
+
+    /* eslint-disable max-len */
+    return `---
+
+## Commands you can suggest
+
+The user has commands: Agentic Signal workflows that look things up and come back with fresh results. You can't run them, but you can suggest one at the end of a reply: the user sees it with a Run button, and running it is like typing it.
+
+The commands:
+${list}
+
+- Suggest one when the user asks for something the conversation can't fully answer: a new angle or aspect of a topic, a comparison with something earlier results didn't cover, a different place, or more recent information. Answer first from what you have, saying what it doesn't cover, then suggest the command that would find out. Don't stretch earlier results to a question they weren't about, and don't present your own memory as if it had been looked up.
+- Don't suggest one when the question is about the conversation itself: summarising, explaining or rewording earlier answers or results, or the text, files and images the user shared.
+- Suggest at most one, as the very last thing in the reply, in exactly this form: the command and its input on one line, the input a complete request worded from the conversation (the topic together with the angle asked about).
+
+${fence}${COMMAND_SUGGESTION_LANGUAGE}
+/${commands[0]?.command ?? "command"} <the complete request, worded from the conversation>
+${fence}`;
+    /* eslint-enable max-len */
+};
+
+export const parseCommandSuggestion = (
+    code: string,
+    language: string | undefined,
+    commands: string[]
+): {command: string; text: string; message: string} | null => {
+    const message = code.trim();
+
+    if (language?.toLowerCase() !== COMMAND_SUGGESTION_LANGUAGE || message.includes("\n")) return null;
+
+    const parsed = parseCommandMessage(message);
+
+    return parsed && commands.includes(parsed.command) ? {...parsed, message} : null;
 };

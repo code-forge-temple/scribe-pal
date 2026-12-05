@@ -18,6 +18,14 @@ export type ChatMessage = {
     command?: CommandCall;
     commandRun?: CommandRun;
     commandResults?: CommandResults;
+    sentAt?: number;
+    modelSwitch?: ModelSwitch;
+    suggestionSkipped?: boolean;
+}
+
+export type ModelSwitch = {
+    model: string;
+    previousModel: string;
 }
 
 export type CommandBody = {
@@ -39,11 +47,14 @@ export type CommandRun = {
     description: string;
     request: string;
     job?: string;
+    // Answers the result even if another is selected by then: a switch made during the run is drawn after it.
+    model?: string;
 }
 
 export type CommandResults = {
     label: string;
     content: string;
+    receivedAt?: number;
 }
 
 export type ChatBoxIds = {
@@ -90,6 +101,7 @@ export type MessageData = {
         think?: ThinkSetting;
         temperature?: number;
         contextWindow?: number;
+        keepModelSystem?: boolean;
     };
 }
 
@@ -138,6 +150,8 @@ export const isFetchAiResponseMessageData = (data: unknown): data is MessageData
     if("temperature" in data && typeof (data as {temperature?: unknown})["temperature"] !== "number") return false;
 
     if("contextWindow" in data && typeof (data as {contextWindow?: unknown})["contextWindow"] !== "number") return false;
+
+    if("keepModelSystem" in data && typeof (data as {keepModelSystem?: unknown})["keepModelSystem"] !== "boolean") return false;
 
     return true;
 }

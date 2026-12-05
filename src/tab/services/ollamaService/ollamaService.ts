@@ -70,11 +70,15 @@ export class OllamaService {
     async *fetchAIResponse (
         messages: Message[],
         model: string,
-        settings?: {think?: ThinkSetting; temperature?: number; contextWindow?: number}
+        settings?: {think?: ThinkSetting; temperature?: number; contextWindow?: number; keepModelSystem?: boolean}
     ): AsyncGenerator<FetchAiResponse, void, unknown> {
         try {
             const ollama = await this.getOllama();
-            const updatedMessages = messages.map((message) => ({
+            const modelSystem = settings?.keepModelSystem && messages[0]?.role === "system" ? await this.fetchModelSystem(model) : "";
+            const withModelSystem = modelSystem
+                ? [{...messages[0], content: `${modelSystem}\n\n${messages[0].content}`}, ...messages.slice(1)]
+                : messages;
+            const updatedMessages = withModelSystem.map((message) => ({
                 ...message,
                 content: message.content.replace(/!\[.*?\]\(data:image\/\w+;base64,([^)]+)\)/g, "attached image"),
                 images: extractImages(message.content)
@@ -195,6 +199,18 @@ export class OllamaService {
             };
         }
     }
+
+    fetchModelSystem = async (model: string): Promise<string> => {
+        try {
+            const {system} = await (await this.getOllama()).show({model});
+
+            return system?.trim() ?? "";
+        } catch (error) {
+            console.error("Error fetching the model's system prompt:", error);
+
+            return "";
+        }
+    };
 
     async fetchModelContextLength (model: string): Promise<FetchModelContextLengthResponse> {
         try {

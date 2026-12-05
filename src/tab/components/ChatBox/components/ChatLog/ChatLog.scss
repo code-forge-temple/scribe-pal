@@ -63,6 +63,34 @@
         }
     }
 
+    .chat-notice {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin: 10px 0;
+        color: #888;
+        font-size: 12px;
+
+        &::before,
+        &::after {
+            content: "";
+            flex: 1;
+            border-top: 1px solid #ddd;
+        }
+
+        b {
+            font-weight: 600;
+            color: #555;
+        }
+    }
+
+    .ended-in-thinking {
+        display: block;
+        color: #888;
+        font-size: 12px;
+        font-style: italic;
+    }
+
     a {
         all: unset;
         color: #0066cc;
@@ -124,6 +152,23 @@
                     }
                 }
             }
+        }
+
+        .chat-notice {
+            color: rgba(255, 255, 255, 0.45);
+
+            &::before,
+            &::after {
+                border-top-color: rgba(255, 255, 255, 0.12);
+            }
+
+            b {
+                color: rgba(255, 255, 255, 0.7);
+            }
+        }
+
+        .ended-in-thinking {
+            color: rgba(255, 255, 255, 0.45);
         }
     }
 

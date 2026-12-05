@@ -175,7 +175,7 @@ browser.runtime.onConnect.addListener((port: any) => {
                     const stream = OllamaService.getInstance().fetchAIResponse(
                         data.messages,
                         data.model,
-                        {think: data.think, temperature: data.temperature, contextWindow: data.contextWindow}
+                        {think: data.think, temperature: data.temperature, contextWindow: data.contextWindow, keepModelSystem: data.keepModelSystem}
                     );
 
                     for await (const part of stream) {

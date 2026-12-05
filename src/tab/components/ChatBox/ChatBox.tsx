@@ -14,6 +14,7 @@ import {MODEL_CONTEXT_STORAGE_KEY, ModelContextMap, resolveContextLimit} from ".
 import {AgenticSignalCommand, CommandErrorResponse, CommandJobResponse, FetchCommandsResponse} from "../../services/agenticSignalService/types";
 import {
     buildCommandBody,
+    chatCommandsPrompt,
     commandFailureText,
     commandInterruptedText,
     commandLostText,
@@ -28,6 +29,8 @@ import {
     isEmptyCommandResult,
     parseCommandMessage
 } from "../../utils/agenticSignal";
+import {MESSAGE_TIME_NOTE, messageTimeStamp} from "../../utils/messageTime";
+import {rewoundTo, withModelSwitch, withoutStraySwitches} from "../../utils/modelSwitch";
 import {EXTENSION_NAME, MESSAGE_TYPES} from "../../../common/constants";
 import {ChatInput} from "./components/ChatInput";
 import {ChatLog} from "./components/ChatLog";
@@ -89,16 +92,23 @@ const ROLE = {
 
 const NO_ANSWER: CommandErrorResponse = {success: false, code: "no_answer", error: "The extension's background script didn't answer."};
 
-const systemMessage = (prompt: string): Message[] => prompt.trim()
-    ? [{role: ROLE.SYSTEM, content: prompt.trim()}]
-    : [];
+const systemMessage = (...parts: string[]): Message[] => {
+    const prompt = parts.map((part) => part.trim()).filter(Boolean).join("\n\n");
+
+    return prompt ? [{role: ROLE.SYSTEM, content: prompt}] : [];
+};
+
+// On a line of its own, so a message opening with a fence, a heading or a list keeps it.
+const stamped = (text: string, at?: number) => at === undefined ? text : `${messageTimeStamp(at)}\n${text}`;
 
 // A command reply's results go to the model just before that reply, as a user message.
-const toConversation = (messages: ChatMessage[]): Message[] => messages
-    .filter((msg) => !msg.loading)
+const toConversation = (messages: Omit<ChatMessage, "id">[]): Message[] => messages
+    .filter((msg) => !msg.loading && !msg.modelSwitch)
     .flatMap((msg) => [
-        ...(msg.commandResults ? [{role: ROLE.USER, content: msg.commandResults.content}] : []),
-        {role: msg.sender === ROLE.USER ? ROLE.USER : ROLE.ASSISTANT, content: msg.text}
+        ...(msg.commandResults ? [{role: ROLE.USER, content: stamped(msg.commandResults.content, msg.commandResults.receivedAt)}] : []),
+        msg.sender === ROLE.USER
+            ? {role: ROLE.USER, content: stamped(msg.text, msg.sentAt)}
+            : {role: ROLE.ASSISTANT, content: msg.text}
     ]);
 
 const askAgenticSignal = (payload: CommandMessageData[keyof CommandMessageData]): Promise<CommandJobResponse> =>
@@ -125,7 +135,7 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
             top: `calc(210px + ${30 * coordsOffset}px)`
         });
     const [message, setMessage] = usePersistentState<string>("chatBoxMessage", "", {tabId, chatBoxId});
-    const {chatLog, setChatLog, isLoaded: isChatLogLoaded} = useChatLog({tabId, chatBoxId});
+    const {chatLog, setChatLog, editChatLog, isLoaded: isChatLogLoaded} = useChatLog({tabId, chatBoxId});
     const [selectedModel, setSelectedModel, isSelectedModelLoaded] = usePersistentState<string>("chatBoxSelectedModel", "", {tabId, chatBoxId});
     const [models, setModels] = useState<LlmModel[]>([]);
     const [commands, setCommands] = useState<AgenticSignalCommand[]>([]);
@@ -151,9 +161,18 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
     // Keyed by the reply's message id; a run is cancelled by removing it from here.
     const commandRuns = useRef(new Map<string, {job?: string; timer?: ReturnType<typeof setTimeout>}>());
     // A run's polling outlives the render that started it, so it reads the state from here.
-    const latest = useRef({chatLog, selectedModel, llmSettingsMap, modelContextMap, promptMessage});
+    const latest = useRef({chatLog, selectedModel, models, llmSettingsMap, modelContextMap, promptMessage});
+    const pendingReplyId = useRef<string | undefined>(undefined);
+    // A command missing from the list is looked up again before it's sent: a second click meanwhile mustn't send it twice.
+    const isSending = useRef(false);
+    // The model the conversation was on, even once deleting it has cleared the selection.
+    const lastModel = useRef(selectedModel);
 
-    latest.current = {chatLog, selectedModel, llmSettingsMap, modelContextMap, promptMessage};
+    latest.current = {chatLog, selectedModel, models, llmSettingsMap, modelContextMap, promptMessage};
+
+    if (selectedModel) {
+        lastModel.current = selectedModel;
+    }
 
     const updateTheme = useTheme(boxRef);
 
@@ -189,6 +208,7 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
         () => commands.map(({command, description}) => ({value: `/${command}`, description})),
         [commands]
     );
+    const commandNames = useMemo(() => commands.map(({command}) => command), [commands]);
 
     const pollForNewModel = useCallback((targetModel: string) => {
         const intervalId = setInterval(() => {
@@ -266,9 +286,14 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
 
     useKeepInViewport({ref: boxRef, position, setPosition, isVisible, triggerCheck: isExpanded});
 
-    const streamReply = (conversation: Message[], pendingMessageId: string, clearInput: boolean) => {
-        const {selectedModel, llmSettingsMap} = latest.current;
-        const {think, temperature, contextWindow} = getModelSettings(llmSettingsMap, selectedModel);
+    const streamReply = (
+        conversation: Message[],
+        pendingMessageId: string,
+        {clearInput, model = latest.current.selectedModel, keepModelSystem = false}: {clearInput: boolean; model?: string; keepModelSystem?: boolean}
+    ) => {
+        const {think, temperature, contextWindow} = getModelSettings(latest.current.llmSettingsMap, model);
+
+        pendingReplyId.current = pendingMessageId;
 
         // The port closing before a final chunk is a silent failure otherwise — the service
         // worker being torn down mid-request (a slow model load will do it) looks identical
@@ -280,10 +305,11 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
             data: {
                 type: MESSAGE_TYPES.FETCH_AI_RESPONSE,
                 messages: conversation,
-                model: selectedModel,
+                model,
                 ...(think !== undefined ? {think} : {}),
                 ...(temperature !== undefined ? {temperature} : {}),
                 ...(contextWindow !== undefined ? {contextWindow} : {}),
+                ...(keepModelSystem ? {keepModelSystem} : {}),
             },
             onMessage: (response) => {
                 if ("error" in response) {
@@ -304,7 +330,7 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
 
                         if (response.promptEvalCount !== undefined || response.evalCount !== undefined) {
                             setContextUsage({
-                                model: selectedModel,
+                                model,
                                 promptTokens: response.promptEvalCount ?? 0,
                                 replyTokens: response.evalCount ?? 0
                             });
@@ -336,17 +362,24 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
         const index = chatLog.findIndex((msg) => msg.id === messageId);
 
         streamReply([
-            ...systemMessage(`${commandReplySystemPrompt(run)}\n\n${promptMessage}`),
+            ...systemMessage(commandReplySystemPrompt(run), promptMessage, MESSAGE_TIME_NOTE),
             ...toConversation(index === -1 ? chatLog : chatLog.slice(0, index)),
-            {role: ROLE.USER, content: commandResults.content}
-        ], messageId, false);
+            {role: ROLE.USER, content: stamped(commandResults.content, commandResults.receivedAt)}
+        ], messageId, {clearInput: false, model: modelFor(run)});
+    };
+
+    const modelFor = (run: CommandRun) => {
+        const {models, selectedModel} = latest.current;
+
+        return run.model && (!models.length || models.some(({name}) => name === run.model)) ? run.model : selectedModel;
     };
 
     const answerFromResult = (messageId: string, run: CommandRun, result: unknown) => {
-        const {selectedModel, llmSettingsMap, modelContextMap} = latest.current;
-        const finishedRun: CommandRun = {command: run.command, description: run.description, request: run.request};
+        const {llmSettingsMap, modelContextMap} = latest.current;
+        const model = modelFor(run);
+        const finishedRun: CommandRun = {command: run.command, description: run.description, request: run.request, model};
 
-        if (isEmptyCommandResult(result) || !selectedModel) {
+        if (isEmptyCommandResult(result) || !model) {
             setChatLog({
                 text: `${EXTENSION_NAME}: ${isEmptyCommandResult(result) ? `/${run.command} finished without a result.` : formatCommandResult(result)}`,
                 messageId,
@@ -357,10 +390,11 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
             return;
         }
 
-        const {limit} = resolveContextLimit(selectedModel, getModelSettings(llmSettingsMap, selectedModel), modelContextMap[selectedModel]);
+        const {limit} = resolveContextLimit(model, getModelSettings(llmSettingsMap, model), modelContextMap[model]);
         const commandResults: CommandResults = {
             label: commandResultsLabel(run.command),
-            content: commandResultsMessage(run.command, run.request, result, limit ?? DEFAULT_CONTEXT_WINDOW)
+            content: commandResultsMessage(run.command, run.request, result, limit ?? DEFAULT_CONTEXT_WINDOW),
+            receivedAt: Date.now()
         };
 
         setChatLog({text: `${EXTENSION_NAME}: `, messageId, loading: true, commandRun: finishedRun, commandResults});
@@ -415,7 +449,7 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
     };
 
     const startCommandRun = async ({name, description, body}: CommandCall, request: string, clearInput: boolean) => {
-        const run: CommandRun = {command: name, description, request};
+        const run: CommandRun = {command: name, description, request, model: selectedModel};
         const pendingMessageId = setChatLog({
             text: `${EXTENSION_NAME}: ${commandRunningText(name)}`,
             sender: EXTENSION_NAME,
@@ -424,6 +458,7 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
         });
 
         commandRuns.current.set(pendingMessageId, {});
+        pendingReplyId.current = pendingMessageId;
 
         const response = await askAgenticSignal({type: MESSAGE_TYPES.START_COMMAND, command: name, body});
 
@@ -462,6 +497,7 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
                 replyToCommand(msg.id, msg.commandRun, msg.commandResults);
             } else if (msg.commandRun.job) {
                 commandRuns.current.set(msg.id, {job: msg.commandRun.job});
+                pendingReplyId.current = msg.id;
 
                 followCommandRun(msg.id, msg.commandRun, {success: true, status: "running", job: msg.commandRun.job, retryAfter: 0});
             } else {
@@ -473,11 +509,16 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
     }, [isChatLogLoaded, isSelectedModelLoaded, isPromptMessageLoaded]);
 
     // Shared by send and re-send: `history` is the log before the user message.
-    const respond = (history: ChatMessage[], userMessage: Pick<ChatMessage, "text" | "command">, resendIndex?: number) => {
+    const respond = (
+        history: ChatMessage[],
+        userMessage: Pick<ChatMessage, "text" | "command">,
+        {resendIndex, clearInput}: {resendIndex?: number; clearInput: boolean}
+    ) => {
         const isResend = resendIndex !== undefined;
+        const sentAt = Date.now();
 
         if (!isResend) {
-            setChatLog({text: userMessage.text, sender: ROLE.USER, command: userMessage.command});
+            setChatLog({text: userMessage.text, sender: ROLE.USER, command: userMessage.command, sentAt});
         }
 
         if (!userMessage.command && !selectedModel) {
@@ -492,14 +533,15 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
         if (isResend) {
             for (let i = chatLog.length - 1; i > resendIndex; i--) {
                 cancelCommandRun(chatLog[i].id);
-                setChatLog({delete: true, messageId: chatLog[i].id});
             }
+
+            editChatLog((log) => rewoundTo(log, chatLog[resendIndex].id, selectedModel, sentAt));
         }
 
         setIsLLMResponding(true);
 
         if (userMessage.command) {
-            startCommandRun(userMessage.command, parseCommandMessage(userMessage.text)?.text ?? "", !isResend);
+            startCommandRun(userMessage.command, parseCommandMessage(userMessage.text)?.text ?? "", clearInput);
 
             return;
         }
@@ -510,17 +552,28 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
             loading: true
         });
 
+        // A request that brings a system message loses the model's own (its Modelfile SYSTEM). The user's Prompt has
+        // always replaced it; ScribePal's notes alone mustn't.
         streamReply([
-            ...systemMessage(promptMessage),
-            ...toConversation(history),
-            {role: ROLE.USER, content: userMessage.text}
-        ], pendingMessageId, !isResend);
+            ...systemMessage(promptMessage, commands.length ? chatCommandsPrompt(commands) : "", MESSAGE_TIME_NOTE),
+            ...toConversation([...history, {sender: ROLE.USER, text: userMessage.text, sentAt}])
+        ], pendingMessageId, {clearInput, keepModelSystem: !promptMessage.trim()});
     };
 
-    const handleSend = async () => {
-        if (message.trim() === "") return;
+    const send = async (text: string, fromInput: boolean) => {
+        if (text.trim() === "" || isSending.current) return;
 
-        const commandMessage = parseCommandMessage(message);
+        isSending.current = true;
+
+        try {
+            await sendNow(text, fromInput);
+        } finally {
+            isSending.current = false;
+        }
+    };
+
+    const sendNow = async (text: string, fromInput: boolean) => {
+        const commandMessage = parseCommandMessage(text);
 
         if (commandMessage) {
             const findListed = (list: AgenticSignalCommand[]) => list.find(({command}) => command === commandMessage.command);
@@ -531,13 +584,13 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
 
             if (command) {
                 respond(chatLog, {
-                    text: message,
+                    text,
                     command: {
                         name: command.command,
                         description: command.description,
                         body: buildCommandBody(commandMessage.text, {capturedText, capturedImage, attachedFiles})
                     }
-                });
+                }, {clearInput: fromInput});
 
                 return;
             }
@@ -553,21 +606,42 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
             }
         }
 
-        respond(chatLog, {text: formatMessage(message, {capturedText, capturedImage, attachedFiles})});
+        respond(chatLog, {text: formatMessage(text, {capturedText, capturedImage, attachedFiles})}, {clearInput: fromInput});
+    };
+
+    const handleSend = () => send(message, true);
+
+    const handleRunSuggestion = (suggestion: string) => {
+        if (!isLLMResponding) send(suggestion, false);
+    };
+
+    const handleSkipSuggestion = (messageId: string) => {
+        editChatLog((log) => log.map((msg) => msg.id === messageId ? {...msg, suggestionSkipped: true} : msg));
     };
 
     const handleResendMessage = (messageIndex: number) => {
         const msg = chatLog[messageIndex];
 
-        if (!msg || msg.sender !== ROLE.USER) return;
+        if (!msg || msg.sender !== ROLE.USER || isLLMResponding) return;
 
-        respond(chatLog.slice(0, messageIndex), msg, messageIndex);
+        respond(chatLog.slice(0, messageIndex), msg, {resendIndex: messageIndex, clearInput: false});
     };
+
+    // Only a switch from a model the conversation was on: the header also picks the default model while none is selected.
+    const handleModelSelect = useCallback((model: string) => {
+        const previousModel = lastModel.current;
+
+        setSelectedModel(model);
+
+        if (previousModel && model && model !== previousModel) {
+            editChatLog((log) => withModelSwitch(log, model, previousModel));
+        }
+    }, [setSelectedModel, editChatLog]);
 
     const handleShareMessageHistory = (messageIndex: number) => {
         const historyToShare = chatLog
             .slice(0, messageIndex + 1)
-            .filter((msg) => !msg.loading)
+            .filter((msg) => !msg.loading && !msg.modelSwitch)
             .map((msg) => {
                 const sender = msg.sender === ROLE.USER ? "You" : EXTENSION_NAME;
                 const content = msg.text.replace(`${EXTENSION_NAME}: `, "");
@@ -620,17 +694,20 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
         });
     };
 
-    const handleDeleteMessage = (messageId: string, messageIndex: number) => {
-        if (messageIndex === chatLog.length - 1) {
+    const handleDeleteMessage = (messageId: string) => {
+        const isPendingReply = isLLMResponding && messageId === pendingReplyId.current;
+        const cancelledRun = cancelCommandRun(messageId);
+
+        // Ollama's abort stops every stream of the extension, other chat boxes' too: only for the reply in progress.
+        if (isPendingReply && !cancelledRun) {
             polyfillRuntimeSendMessage({type: MESSAGE_TYPES.ABORT_AI_RESPONSE});
+        }
+
+        if (isPendingReply || cancelledRun) {
             setIsLLMResponding(false);
         }
 
-        if (cancelCommandRun(messageId)) {
-            setIsLLMResponding(false);
-        }
-
-        setChatLog({delete: true, messageId});
+        editChatLog((log) => withoutStraySwitches(log.filter((msg) => msg.id !== messageId)));
 
         // The old count would now read high, and nothing will re-measure until the next send.
         setContextUsage({model: "", promptTokens: 0, replyTokens: 0});
@@ -702,7 +779,7 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
                 onModelDelete={handleModelDelete}
                 isMinimized={isMinimized}
                 isExpanded={isExpanded}
-                onModelSelect={setSelectedModel}
+                onModelSelect={handleModelSelect}
                 onModelsRefresh={fetchModels}
                 onExpand={handleExpand}
                 onMinimize={handleMinimize}
@@ -722,6 +799,9 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
                         }}
                         onResendMessage={handleResendMessage}
                         onShareMessageHistory={handleShareMessageHistory}
+                        commandNames={commandNames}
+                        onRunSuggestion={handleRunSuggestion}
+                        onSkipSuggestion={handleSkipSuggestion}
                     />
                     <input
                         ref={fileInputRef}

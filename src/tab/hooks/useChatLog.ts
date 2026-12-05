@@ -14,7 +14,7 @@ import {updateChatBoxStorage} from '../utils/tabStorage';
 
 export type Sender = "user" | typeof EXTENSION_NAME;
 
-export type NewChatLogParams = { text: string; sender: Sender; loading?: boolean; command?: CommandCall; commandRun?: CommandRun };
+export type NewChatLogParams = { text: string; sender: Sender; loading?: boolean; command?: CommandCall; commandRun?: CommandRun; sentAt?: number };
 export type ExistingChatLogParams = {
     text: string;
     messageId: string;
@@ -23,25 +23,9 @@ export type ExistingChatLogParams = {
     commandRun?: CommandRun;
     commandResults?: CommandResults;
 };
-export type DeleteChatLogParams = { delete: true; messageId: string };
-
 export type UpdateChatLogParams = NewChatLogParams | ExistingChatLogParams;
 
-const isExistingChatLogParams = (
-    params: NewChatLogParams | ExistingChatLogParams | DeleteChatLogParams
-): params is ExistingChatLogParams => {
-    if ('delete' in params && params.delete === true) {
-        return false;
-    }
-
-    return 'messageId' in params;
-};
-
-const isDeleteChatLogParams = (
-    params: NewChatLogParams | ExistingChatLogParams | DeleteChatLogParams
-): params is DeleteChatLogParams => {
-    return 'delete' in params && params.delete === true;
-};
+const isExistingChatLogParams = (params: UpdateChatLogParams): params is ExistingChatLogParams => 'messageId' in params;
 
 export const useChatLog = ({tabId, chatBoxId}: ChatBoxIds) => {
     const [chatLog, setChatLogState] = useState<ChatMessage[]>([]);
@@ -68,24 +52,10 @@ export const useChatLog = ({tabId, chatBoxId}: ChatBoxIds) => {
 
     function updateChatLog (params: NewChatLogParams, persist?: boolean): string;
     function updateChatLog (params: ExistingChatLogParams, persist?: boolean): undefined;
-    function updateChatLog (params: DeleteChatLogParams, persist?: boolean): undefined;
     function updateChatLog (
-        params: UpdateChatLogParams | DeleteChatLogParams,
+        params: UpdateChatLogParams,
         persist: boolean = true
     ): string | undefined {
-        if (isDeleteChatLogParams(params)) {
-            setChatLogState((prevLog) => {
-                const updated = prevLog.filter((msg) => msg.id !== params.messageId);
-                if (persist) {
-                    persistChatLog(updated);
-                }
-
-                return updated;
-            });
-
-            return undefined;
-        }
-
         if (isExistingChatLogParams(params)) {
             setChatLogState((prevLog) => {
                 const updated = prevLog.map((msg): ChatMessage =>
@@ -131,5 +101,18 @@ export const useChatLog = ({tabId, chatBoxId}: ChatBoxIds) => {
 
     const memoizedUpdateChatLog = useCallback(updateChatLog, [tabId, chatBoxId, updateChatLog]);
 
-    return {chatLog, setChatLog: memoizedUpdateChatLog, isLoaded};
+    // Applied to the latest log, not a rendered one, so it can't undo an update still on its way.
+    const editChatLog = useCallback((change: (log: ChatMessage[]) => ChatMessage[]) => {
+        setChatLogState((prevLog) => {
+            const updated = change(prevLog);
+
+            if (updated !== prevLog) {
+                persistChatLog(updated);
+            }
+
+            return updated;
+        });
+    }, [persistChatLog]);
+
+    return {chatLog, setChatLog: memoizedUpdateChatLog, editChatLog, isLoaded};
 };

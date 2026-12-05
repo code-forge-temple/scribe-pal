@@ -5,7 +5,7 @@
  *    See the LICENSE file in the project root for more information.    *
  ************************************************************************/
 
-import React, {useState, useCallback, useMemo, FC} from "react";
+import React, {useState, useCallback, useMemo, FC, ReactNode, createContext, useContext} from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import {Prism as SyntaxHighlighter} from "react-syntax-highlighter";
@@ -13,12 +13,20 @@ import {oneDark} from "react-syntax-highlighter/dist/esm/styles/prism";
 import styles from "./MarkdownRenderer.scss?inline";
 import {withShadowStyles} from "../../utils/withShadowStyles";
 
+// Draws a fenced block given its text and language, or returns undefined to leave it code.
+export type CodeBlockRenderer = (code: string, language: string) => ReactNode | undefined;
+
 interface MarkdownRendererProps {
     content: string;
+    codeBlockRenderer?: CodeBlockRenderer;
 }
+
+// Through context, not `components`: a new entry there is a new component type, which remounts every block.
+const CodeBlockRendererContext = createContext<CodeBlockRenderer | undefined>(undefined);
 
 const CodeBlock: FC<any> = React.memo(({inline, className, children, ...props}) => {
     const [copied, setCopied] = useState(false);
+    const renderCodeBlock = useContext(CodeBlockRendererContext);
     const codeString = useMemo(() => String(children).replace(/\n$/, ""), [children]);
     const match = /language-(\w+)/.exec(className || "");
 
@@ -30,6 +38,10 @@ const CodeBlock: FC<any> = React.memo(({inline, className, children, ...props}) 
     }, [codeString]);
 
     if (!inline && match) {
+        const drawn = renderCodeBlock?.(codeString, match[1]);
+
+        if (drawn !== undefined) return <>{drawn}</>;
+
         return (
             <div className="code-wrapper">
                 <button className="copy-button" onClick={handleCopy}>
@@ -46,21 +58,23 @@ const CodeBlock: FC<any> = React.memo(({inline, className, children, ...props}) 
 
 const PreBlock: FC<any> = React.memo(({children, ...props}) => <div {...props}>{children}</div>);
 
-export const MarkdownRenderer = withShadowStyles(React.memo(({content}:MarkdownRendererProps) => {
+export const MarkdownRenderer = withShadowStyles(React.memo(({content, codeBlockRenderer}:MarkdownRendererProps) => {
     const components = useMemo(() => ({
         pre: PreBlock,
         code: CodeBlock
     }), []);
 
     return (
-        <ReactMarkdown
-            remarkPlugins={[remarkGfm]}
-            urlTransform={(url: string) =>
-                url.startsWith("data:") ? url : url
-            }
-            components={components}
-        >
-            {content}
-        </ReactMarkdown>
+        <CodeBlockRendererContext.Provider value={codeBlockRenderer}>
+            <ReactMarkdown
+                remarkPlugins={[remarkGfm]}
+                urlTransform={(url: string) =>
+                    url.startsWith("data:") ? url : url
+                }
+                components={components}
+            >
+                {content}
+            </ReactMarkdown>
+        </CodeBlockRendererContext.Provider>
     );
 }), styles);

@@ -22,12 +22,34 @@ type Endpoint = {
     token: string;
 }
 
+type Answer = {
+    base: string;
+    response: Response;
+    body: unknown;
+}
+
 const failure = (code: string, error: string, extra: {node?: string; status?: number} = {}): CommandErrorResponse => ({
     success: false,
     code,
     error,
     ...extra
 });
+
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
+
+const parseJson = (text: string): unknown => {
+    try {
+        return JSON.parse(text);
+    } catch {
+        return undefined;
+    }
+};
+
+const notAgenticSignal = ({base, response}: Answer): CommandErrorResponse => failure(
+    "not_agentic_signal",
+    `${base} answered, but not as Agentic Signal's workflow API: check the port (8001) and the address.`,
+    {status: response.status}
+);
 
 export class AgenticSignalService {
     static #instance: AgenticSignalService | null = null;
@@ -66,7 +88,7 @@ export class AgenticSignalService {
         return {base, token};
     };
 
-    request = async (path: string, init: RequestInit = {}, timeoutMs = REQUEST_TIMEOUT_MS): Promise<Response | CommandErrorResponse> => {
+    request = async (path: string, init: RequestInit = {}, timeoutMs = REQUEST_TIMEOUT_MS): Promise<Answer | CommandErrorResponse> => {
         const endpoint = await this.getEndpoint();
 
         if ("success" in endpoint) return endpoint;
@@ -75,11 +97,17 @@ export class AgenticSignalService {
         const timer = setTimeout(() => controller.abort(), timeoutMs);
 
         try {
-            return await fetch(new URL(path, endpoint.base), {
+            const response = await fetch(new URL(path, endpoint.base), {
                 ...init,
                 headers: {...init.headers, Authorization: `Bearer ${endpoint.token}`},
                 signal: controller.signal
             });
+
+            // The limit is on the answer starting: a large result can take longer to arrive.
+            clearTimeout(timer);
+
+            // Not response.json(): a body that isn't JSON means a wrong address, not an unreachable one.
+            return {base: endpoint.base, response, body: parseJson(await response.text())};
         } catch (error) {
             console.error("Error calling Agentic Signal:", error);
 
@@ -91,70 +119,80 @@ export class AgenticSignalService {
         }
     };
 
-    readError = async (response: Response): Promise<CommandErrorResponse> => {
-        const body = await response.json().catch(() => null);
-        const {code, message, node} = body?.error ?? {};
+    readError = (answer: Answer): CommandErrorResponse => {
+        const {response, body} = answer;
+        const error = isRecord(body) ? body.error : undefined;
+
+        if (!isRecord(error) || typeof error.code !== "string" || typeof error.message !== "string") {
+            // Agentic Signal's own crash answers a bare 500 too, so that isn't taken for a wrong address.
+            return response.status >= 500
+                ? failure(`http_${response.status}`, `Agentic Signal answered HTTP ${response.status}.`, {status: response.status})
+                : notAgenticSignal(answer);
+        }
 
         return failure(
-            typeof code === "string" ? code : `http_${response.status}`,
-            response.status === 401
-                ? `Agentic Signal doesn't recognize the token. ${TOKEN_NOT_RECOGNIZED}`
-                : typeof message === "string" ? message : `Agentic Signal answered HTTP ${response.status}.`,
-            {status: response.status, ...(typeof node === "string" ? {node} : {})}
+            error.code,
+            response.status === 401 ? `Agentic Signal doesn't recognize the token. ${TOKEN_NOT_RECOGNIZED}` : error.message,
+            {status: response.status, ...(typeof error.node === "string" ? {node: error.node} : {})}
         );
     };
 
-    readJob = async (response: Response | CommandErrorResponse, job?: string): Promise<CommandJobResponse> => {
-        if (!(response instanceof Response)) return response;
+    readJob = (answer: Answer | CommandErrorResponse, job?: string): CommandJobResponse => {
+        if ("success" in answer) return answer;
 
-        if (!response.ok) return this.readError(response);
+        const {response, body} = answer;
 
-        const body = await response.json().catch(() => undefined);
+        if (!response.ok) return this.readError(answer);
 
-        if (body === undefined) {
-            return failure("bad_response", "Agentic Signal's answer wasn't JSON.", {status: response.status});
-        }
+        if (!isRecord(body)) return notAgenticSignal(answer);
 
         if (response.status === 202) {
+            const id = typeof body.job === "string" ? body.job : job;
+
+            if (body.status !== "running" || !id) return notAgenticSignal(answer);
+
             const retryAfter = Number(response.headers.get("Retry-After"));
 
             return {
                 success: true,
                 status: "running",
-                job: typeof body?.job === "string" ? body.job : job ?? "",
+                job: id,
                 retryAfter: Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : DEFAULT_RETRY_AFTER_S
             };
         }
 
-        return {success: true, status: "done", result: body?.result ?? null};
+        return response.status === 200 && "result" in body
+            ? {success: true, status: "done", result: body.result}
+            : notAgenticSignal(answer);
     };
 
     fetchCommands = async (): Promise<FetchCommandsResponse> => {
-        const response = await this.request("", {}, LIST_TIMEOUT_MS);
+        const answer = await this.request("", {}, LIST_TIMEOUT_MS);
 
-        if (!(response instanceof Response)) return response;
+        if ("success" in answer) return answer;
 
-        if (!response.ok) return this.readError(response);
+        if (!answer.response.ok) return this.readError(answer);
 
-        const body = await response.json().catch(() => null);
-        const commands: AgenticSignalCommand[] = Array.isArray(body?.commands)
-            ? body.commands
-                .filter((item: any) => typeof item?.command === "string")
-                .map((item: any) => ({command: item.command, description: typeof item.description === "string" ? item.description : ""}))
-            : [];
+        const {body} = answer;
+
+        if (!isRecord(body) || !Array.isArray(body.commands)) return notAgenticSignal(answer);
+
+        const commands: AgenticSignalCommand[] = body.commands
+            .filter((item: any) => typeof item?.command === "string")
+            .map((item: any) => ({command: item.command, description: typeof item.description === "string" ? item.description : ""}));
 
         return {success: true, commands};
     };
 
     // As a job: a whole run can take minutes, far longer than Chrome lets a service worker wait on one fetch.
     startCommand = async (command: string, body: CommandBody): Promise<CommandJobResponse> => {
-        const response = await this.request(encodeURIComponent(command), {
+        const answer = await this.request(encodeURIComponent(command), {
             method: "POST",
             headers: {"Content-Type": "application/json", "Prefer": "respond-async"},
             body: JSON.stringify(body)
         });
 
-        return this.readJob(response);
+        return this.readJob(answer);
     };
 
     checkCommand = async (job: string): Promise<CommandJobResponse> => {
@@ -162,11 +200,11 @@ export class AgenticSignalService {
     };
 
     cancelCommand = async (job: string): Promise<CancelCommandResponse> => {
-        const response = await this.request(`jobs/${encodeURIComponent(job)}`, {method: "DELETE"});
+        const answer = await this.request(`jobs/${encodeURIComponent(job)}`, {method: "DELETE"});
 
-        if (!(response instanceof Response)) return response;
+        if ("success" in answer) return answer;
 
-        if (!response.ok) return this.readError(response);
+        if (!answer.response.ok) return this.readError(answer);
 
         return {success: true};
     };

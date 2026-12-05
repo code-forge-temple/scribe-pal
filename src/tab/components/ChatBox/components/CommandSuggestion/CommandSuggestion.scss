@@ -1,0 +1,85 @@
+@use "../../../../styles/mixins.scss" as mixins;
+
+.command-suggestion {
+    display: block;
+    margin: 4px 0 2px 0;
+    padding: 8px 10px;
+    border: 1px solid rgba(0, 120, 215, 0.35);
+    border-radius: 6px;
+    background: rgba(0, 120, 215, 0.06);
+    white-space: normal;
+
+    .command-suggestion-question {
+        display: block;
+        margin: 0 0 8px 0;
+    }
+
+    .command-suggestion-actions {
+        display: flex;
+        gap: 8px;
+    }
+
+    button {
+        @include mixins.button-style;
+
+        &:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            background: #999;
+        }
+    }
+
+    .command-suggestion-skip {
+        background: transparent;
+        color: #0078d7;
+
+        &:hover {
+            background: rgba(0, 120, 215, 0.1);
+        }
+
+        &:disabled {
+            background: transparent;
+            color: #999;
+        }
+    }
+
+    b {
+        font-weight: bold;
+    }
+}
+
+.command-suggestion-done {
+    display: block;
+    padding: 5px 0;
+    font-size: 12px;
+    color: #777;
+    white-space: normal;
+
+    b {
+        font-weight: 600;
+    }
+}
+
+.dark-theme {
+    .command-suggestion {
+        border-color: rgba(0, 120, 215, 0.55);
+        background: rgba(0, 120, 215, 0.12);
+
+        button:disabled {
+            background: #444;
+        }
+
+        .command-suggestion-skip {
+            color: #4da3ff;
+
+            &:disabled {
+                background: transparent;
+                color: #777;
+            }
+        }
+    }
+
+    .command-suggestion-done {
+        color: rgba(255, 255, 255, 0.5);
+    }
+}
