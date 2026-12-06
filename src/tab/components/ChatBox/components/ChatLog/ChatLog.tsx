@@ -6,7 +6,7 @@
  ************************************************************************/
 
 import React, {useEffect, useMemo, useRef} from 'react';
-import {ChatMessage} from '../../../../utils/types';
+import {AttachedFile, ChatMessage} from '../../../../utils/types';
 import {MarkdownRenderer} from '../../../MarkdownRenderer';
 import {EXTENSION_NAME} from '../../../../../common/constants';
 import SpinnerSvg from '../../../../assets/refresh-double.svg';
@@ -25,6 +25,17 @@ import {CommandSuggestion, SuggestionState} from '../CommandSuggestion';
 import {CodeBlockRenderer} from '../../../MarkdownRenderer';
 import {parseCommandSuggestion} from '../../../../utils/agenticSignal';
 import {nextUserMessages} from '../../../../utils/modelSwitch';
+import {ReferenceTag} from '../ReferencesList/components/ReferenceTag';
+
+type ViewAttachment = (files: AttachedFile[], index: number) => void;
+
+const AttachmentTags = ({files, onView}: {files: AttachedFile[]; onView: ViewAttachment}) => (
+    <div className="message-attachments">
+        {files.map((file, index) => (
+            <ReferenceTag key={file.id} text={file.name} tooltip={`Click to view ${file.name}`} onClick={() => onView(files, index)} />
+        ))}
+    </div>
+);
 
 type ChatLogProps = {
     messages: ChatMessage[];
@@ -37,6 +48,7 @@ type ChatLogProps = {
     commandNames: string[];
     onRunSuggestion: (message: string) => void;
     onSkipSuggestion: (messageId: string) => void;
+    onViewAttachment: ViewAttachment;
 }
 
 export const ChatLog = withShadowStyles(({
@@ -49,7 +61,8 @@ export const ChatLog = withShadowStyles(({
     onResendMessage,
     commandNames,
     onRunSuggestion,
-    onSkipSuggestion
+    onSkipSuggestion,
+    onViewAttachment
 }:ChatLogProps) => {
     const {updateScroll, setAutoScroll, userInterruptAutoScroll} = useAutoScroll();
     const chatLogRef = useRef<HTMLDivElement>(null);
@@ -189,6 +202,7 @@ export const ChatLog = withShadowStyles(({
                                 />
                             )
                         }
+                        {msg.attachments?.length ? <AttachmentTags files={msg.attachments} onView={onViewAttachment} /> : null}
                     </div>
                 ))
                 }

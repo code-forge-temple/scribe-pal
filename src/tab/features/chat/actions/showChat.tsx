@@ -18,11 +18,14 @@ export function showChat (tabId: number, chatBoxId: string, coordsOffset: number
 
     host.classList.add("scribe-pal-extension");
 
+    // `initial`, not `unset`: unset lets the page's inherited styles (text-align, color, letter-spacing…) into the chat box.
+    // First, or it would reset the lines below. `all` leaves out direction, so a right-to-left page would still flip it.
+    host.style.all = "initial";
+    host.style.direction = "ltr";
     host.style.width = "0";
     host.style.height = "0";
     host.style.padding = "0";
     host.style.margin = "0";
-    host.style.all = "unset";
     host.style.boxSizing = "border-box";
 
     document.body.appendChild(host);

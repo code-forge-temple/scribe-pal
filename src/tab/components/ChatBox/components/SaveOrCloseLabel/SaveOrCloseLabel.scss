@@ -1,0 +1,13 @@
+.save-or-close {
+    display: inline-grid;
+
+    > span {
+        display: block;
+        grid-area: 1 / 1;
+        text-align: center;
+    }
+
+    > .hidden {
+        visibility: hidden;
+    }
+}

@@ -8,19 +8,21 @@
 import React, {useState, useEffect} from "react";
 import styles from "./ImageModal.scss?inline";
 import {withShadowStyles} from "../../../../utils/withShadowStyles";
+import {SaveOrCloseLabel} from "../SaveOrCloseLabel";
 
 type ImageModalProps = {
     visible: boolean;
     imageBase64: string;
-    closeButtonName?: string;
+    // What's stored: imageBase64 is a new capture until Save stores it.
+    savedImageBase64: string;
     onUpdate: (updatedText: string) => void;
 };
 
 export const ImageModal = withShadowStyles(({
     visible,
     imageBase64,
+    savedImageBase64,
     onUpdate,
-    closeButtonName = "Close",
 }:ImageModalProps) => {
     const [text, setText] = useState(imageBase64);
 
@@ -37,7 +39,7 @@ export const ImageModal = withShadowStyles(({
             </div>
             <div className="modal-buttons">
                 <button onClick={() => { setText(""); onUpdate("") }}>Clear</button>
-                <button onClick={() => { onUpdate(text) }}>{closeButtonName}</button>
+                <button onClick={() => { onUpdate(text) }}><SaveOrCloseLabel isChanged={text !== savedImageBase64} /></button>
             </div>
         </div>
     );

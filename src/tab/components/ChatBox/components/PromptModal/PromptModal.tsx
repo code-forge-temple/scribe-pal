@@ -13,6 +13,7 @@ import DeleteSvg from '../../../../assets/bin-full.svg';
 import AddSvg from '../../../../assets/floppy-disk.svg';
 import {Tooltip} from "../Tooltip";
 import {useGlobalStorage} from "../../../../hooks";
+import {SaveOrCloseLabel} from "../SaveOrCloseLabel";
 
 type PromptItem = {
     id: string;
@@ -23,7 +24,6 @@ type PromptItem = {
 type PromptModalProps = {
     visible: boolean;
     prompt: string;
-    closeButtonName?: string;
     onUpdate: (updatedPrompt: string) => void;
 };
 
@@ -37,7 +37,6 @@ export const PromptModal = withShadowStyles(({
     visible,
     prompt,
     onUpdate,
-    closeButtonName = "Save",
 }: PromptModalProps) => {
     const [text, setText] = useState(prompt);
     const [prompts, setPrompts] = useGlobalStorage<PromptItem[]>(PROMPTS_STORAGE_KEY, []);
@@ -156,7 +155,7 @@ export const PromptModal = withShadowStyles(({
             </div>
             <div className="modal-buttons">
                 <button onClick={() => { setText(""); onUpdate(""); }}>Clear</button>
-                <button onClick={() => { onUpdate(text); }}>{closeButtonName}</button>
+                <button onClick={() => { onUpdate(text); }}><SaveOrCloseLabel isChanged={text !== prompt} /></button>
             </div>
         </div>
     );

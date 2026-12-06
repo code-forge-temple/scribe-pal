@@ -11,6 +11,8 @@ import {ErrorResponse, FetchAiResponse, FetchModelResponse, Message} from "../..
 import {DeleteModelResponse, FetchModelContextLengthResponse, FetchModelsResponse} from "./types";
 import {ThinkSetting} from "../../utils/llmSettings";
 import {isCloudModel} from "../../utils/modelContext";
+import {withAttachedFiles} from "../../utils/attachedFiles";
+import {readAttachedFile} from "../attachedFileStore";
 
 
 export class OllamaService {
@@ -78,11 +80,7 @@ export class OllamaService {
             const withModelSystem = modelSystem
                 ? [{...messages[0], content: `${modelSystem}\n\n${messages[0].content}`}, ...messages.slice(1)]
                 : messages;
-            const updatedMessages = withModelSystem.map((message) => ({
-                ...message,
-                content: message.content.replace(/!\[.*?\]\(data:image\/\w+;base64,([^)]+)\)/g, "attached image"),
-                images: extractImages(message.content)
-            }));
+            const updatedMessages = await Promise.all(withModelSystem.map(toOllamaMessage));
             // Built as one object rather than two conditional `{options: ...}` spreads,
             // which would overwrite each other key-for-key.
             const options: Partial<Options> = {};
@@ -299,6 +297,18 @@ function splitInlineThinking (raw: string, final: boolean): {thinking: string; r
 // run into the other's first.
 function joinThinking (fromServer: string, inline: string): string | undefined {
     return [fromServer, inline].filter(Boolean).join("\n\n") || undefined;
+}
+
+async function toOllamaMessage ({files, ...message}: Message) {
+    const images = extractImages(message.content);
+    const content = message.content.replace(/!\[.*?\]\(data:image\/\w+;base64,([^)]+)\)/g, "attached image");
+
+    if (!files?.length) return {...message, content, images};
+
+    // Named only: a large PDF's bytes mustn't be read for every message.
+    const read = await Promise.all(files.map(async (file) => ({file, base64: file.kind === "binary" ? undefined : await readAttachedFile(file.id)})));
+
+    return {...message, ...withAttachedFiles(content, read, images)};
 }
 
 function extractImages (content: string): string[] {

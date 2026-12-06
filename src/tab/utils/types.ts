@@ -21,6 +21,7 @@ export type ChatMessage = {
     sentAt?: number;
     modelSwitch?: ModelSwitch;
     suggestionSkipped?: boolean;
+    attachments?: AttachedFile[];
 }
 
 export type ModelSwitch = {
@@ -28,18 +29,40 @@ export type ModelSwitch = {
     previousModel: string;
 }
 
+export type FileKind = "text" | "image" | "binary";
+
+export type AttachedFile = {
+    id: string;
+    name: string;
+    mimeType: string;
+    size: number;
+    kind: FileKind;
+}
+
+export type CommandFile = {name: string; base64: string; mimeType?: string};
+
+export type StoredCommandFile = {name: string; mimeType?: string; fileId: string};
+
 export type CommandBody = {
     type: "markdown-and-files";
     value: {
         text: string;
-        files: {name: string; base64: string; mimeType?: string}[];
+        files: CommandFile[];
+    };
+}
+
+export type ChatCommandBody = {
+    type: "markdown-and-files";
+    value: {
+        text: string;
+        files: (CommandFile | StoredCommandFile)[];
     };
 }
 
 export type CommandCall = {
     name: string;
     description: string;
-    body: CommandBody;
+    body: ChatCommandBody;
 }
 
 export type CommandRun = {
@@ -57,6 +80,8 @@ export type CommandResults = {
     receivedAt?: number;
 }
 
+export type ChatDialog = "capturedText" | "capturedImage" | "attachedFiles" | "attachmentViewer" | "prompt" | "modelSettings" | "newModel";
+
 export type ChatBoxIds = {
     tabId: number;
     chatBoxId: string;
@@ -71,6 +96,7 @@ export type Message = {
     role: string;
     content: string;
     images?: string[];
+    files?: AttachedFile[];
 };
 
 export type FetchModelResponse =
@@ -105,6 +131,17 @@ export type MessageData = {
     };
 }
 
+const FILE_KINDS: readonly string[] = ["text", "image", "binary"] satisfies FileKind[];
+
+export const isAttachedFile = (file: unknown): file is AttachedFile => {
+    if (typeof file !== "object" || file === null) return false;
+
+    const {id, name, mimeType, size, kind} = file as Partial<Record<keyof AttachedFile, unknown>>;
+
+    return typeof id === "string" && typeof name === "string" && typeof mimeType === "string"
+        && typeof size === "number" && typeof kind === "string" && FILE_KINDS.includes(kind);
+};
+
 const isMessages = (messages: unknown): messages is Message[] => {
     if (!Array.isArray(messages)) return false;
 
@@ -114,6 +151,8 @@ const isMessages = (messages: unknown): messages is Message[] => {
         if (!("role" in message) || typeof message["role"] !== "string") return true;
 
         if (!("content" in message) || typeof message["content"] !== "string") return true;
+
+        if ("files" in message && (!Array.isArray(message["files"]) || !message["files"].every(isAttachedFile))) return true;
 
         return false;
     })) return false;
@@ -161,7 +200,7 @@ export type CommandMessageData = {
     [MESSAGE_TYPES.START_COMMAND]: {
         type: typeof MESSAGE_TYPES.START_COMMAND;
         command: string;
-        body: CommandBody;
+        body: ChatCommandBody;
     };
     [MESSAGE_TYPES.CHECK_COMMAND]: {
         type: typeof MESSAGE_TYPES.CHECK_COMMAND;
@@ -173,7 +212,15 @@ export type CommandMessageData = {
     };
 }
 
-const isCommandBody = (body: unknown): body is CommandBody => {
+const isChatCommandFile = (file: unknown): file is CommandFile | StoredCommandFile => {
+    if (typeof file !== "object" || file === null) return false;
+
+    const {name, base64, fileId} = file as {name?: unknown; base64?: unknown; fileId?: unknown};
+
+    return typeof name === "string" && (typeof base64 === "string" || typeof fileId === "string");
+}
+
+const isChatCommandBody = (body: unknown): body is ChatCommandBody => {
     if (typeof body !== "object" || body === null) return false;
 
     if (!("type" in body) || body["type"] !== "markdown-and-files") return false;
@@ -182,7 +229,7 @@ const isCommandBody = (body: unknown): body is CommandBody => {
 
     const {text, files} = body["value"] as {text?: unknown; files?: unknown};
 
-    return typeof text === "string" && Array.isArray(files);
+    return typeof text === "string" && Array.isArray(files) && files.every(isChatCommandFile);
 }
 
 export const isStartCommandMessageData = (data: unknown): data is CommandMessageData[typeof MESSAGE_TYPES.START_COMMAND] => {
@@ -192,7 +239,7 @@ export const isStartCommandMessageData = (data: unknown): data is CommandMessage
 
     if(!("command" in data) || typeof data["command"] !== "string") return false;
 
-    if(!("body" in data) || !isCommandBody(data["body"])) return false;
+    if(!("body" in data) || !isChatCommandBody(data["body"])) return false;
 
     return true;
 }
@@ -223,7 +270,31 @@ export type RuntimeConnectParams<T extends keyof MessageData> = {
 
 export type StorageChanges = Record<string, {oldValue?: any; newValue?: any}>;
 
-export type FileData = {
-    name: string;
-    content: string;
+export type AttachedFileMessageData = {
+    [MESSAGE_TYPES.STORE_ATTACHED_FILE]: {
+        type: typeof MESSAGE_TYPES.STORE_ATTACHED_FILE;
+        base64: string;
+    };
+    [MESSAGE_TYPES.READ_ATTACHED_FILE]: {
+        type: typeof MESSAGE_TYPES.READ_ATTACHED_FILE;
+        id: string;
+    };
+    [MESSAGE_TYPES.DELETE_ATTACHED_FILES]: {
+        type: typeof MESSAGE_TYPES.DELETE_ATTACHED_FILES;
+        ids: string[];
+    };
 }
+
+export type StoreAttachedFileResponse = {success: true; id: string} | ErrorResponse;
+
+export type ReadAttachedFileResponse = {success: true; base64: string} | ErrorResponse;
+
+export const isStoreAttachedFileMessageData = (data: unknown): data is AttachedFileMessageData[typeof MESSAGE_TYPES.STORE_ATTACHED_FILE] =>
+    typeof data === "object" && data !== null && "base64" in data && typeof data["base64"] === "string";
+
+export const isReadAttachedFileMessageData = (data: unknown): data is AttachedFileMessageData[typeof MESSAGE_TYPES.READ_ATTACHED_FILE] =>
+    typeof data === "object" && data !== null && "id" in data && typeof data["id"] === "string";
+
+export const isDeleteAttachedFilesMessageData = (data: unknown): data is AttachedFileMessageData[typeof MESSAGE_TYPES.DELETE_ATTACHED_FILES] =>
+    typeof data === "object" && data !== null && "ids" in data && Array.isArray(data["ids"])
+    && data["ids"].every((id: unknown) => typeof id === "string");

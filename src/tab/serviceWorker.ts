@@ -10,8 +10,24 @@ import {EXTENSION_NAME, MESSAGE_TYPES} from "../common/constants";
 import {getTabStorage, setTabStorage} from "./utils/storageHelper";
 import {browser} from "../common/browser";
 import {polyfillCaptureVisibleTab, polyfillScriptingExecuteScript} from "./privilegedAPIs/privilegedAPIs";
-import {isFetchAiResponseMessageData, isFetchModelMessageData, isJobMessageData, isStartCommandMessageData} from "./utils/types";
+import {
+    isDeleteAttachedFilesMessageData,
+    isFetchAiResponseMessageData,
+    isFetchModelMessageData,
+    isJobMessageData,
+    isReadAttachedFileMessageData,
+    isStartCommandMessageData,
+    isStoreAttachedFileMessageData
+} from "./utils/types";
 import {AgenticSignalService} from "./services/agenticSignalService";
+import {CommandJobResponse} from "./services/agenticSignalService/types";
+import {
+    commandBodyWithFiles,
+    deleteAttachedFiles,
+    deleteTabAttachedFiles,
+    readAttachedFileResponse,
+    storeAttachedFile
+} from "./services/attachedFileStore";
 
 
 const KEEP_ALIVE_MS = 20000;
@@ -101,8 +117,11 @@ browser.runtime.onMessage.addListener((
 
         case MESSAGE_TYPES.START_COMMAND:
             if (isStartCommandMessageData(request)) {
-                AgenticSignalService.getInstance()
-                    .startCommand(request.command, request.body)
+                commandBodyWithFiles(request.body)
+                    .then((body): Promise<CommandJobResponse> | CommandJobResponse => ("missing" in body
+                        ? {success: false, code: "file_missing", error: `${body.missing} is no longer stored. Attach it again, then re-send.`}
+                        : AgenticSignalService.getInstance().startCommand(request.command, body)))
+                    .catch((error): CommandJobResponse => ({success: false, code: "file_unreadable", error: error instanceof Error ? error.message : String(error)}))
                     .then(responseCallback);
             } else {
                 responseCallback({success: false, code: "bad_request", error: "No command or body provided"});
@@ -128,6 +147,33 @@ browser.runtime.onMessage.addListener((
                     .then(responseCallback);
             } else {
                 responseCallback({success: false, code: "bad_request", error: "No job provided"});
+            }
+
+            return true;
+
+        case MESSAGE_TYPES.STORE_ATTACHED_FILE:
+            if (isStoreAttachedFileMessageData(request)) {
+                storeAttachedFile(request.base64).then(responseCallback);
+            } else {
+                responseCallback({success: false, error: "No file provided"});
+            }
+
+            return true;
+
+        case MESSAGE_TYPES.READ_ATTACHED_FILE:
+            if (isReadAttachedFileMessageData(request)) {
+                readAttachedFileResponse(request.id).then(responseCallback);
+            } else {
+                responseCallback({success: false, error: "No file id provided"});
+            }
+
+            return true;
+
+        case MESSAGE_TYPES.DELETE_ATTACHED_FILES:
+            if (isDeleteAttachedFilesMessageData(request)) {
+                deleteAttachedFiles(request.ids).then(() => responseCallback({success: true}));
+            } else {
+                responseCallback({success: false, error: "No file ids provided"});
             }
 
             return true;
@@ -238,7 +284,11 @@ browser.webNavigation.onCompleted.addListener(
 
 browser.tabs.onRemoved.addListener((tabId: any) => {
     (async () => {
-        setTabStorage(tabId, undefined);
+        try {
+            await deleteTabAttachedFiles(tabId);
+        } finally {
+            setTabStorage(tabId, undefined);
+        }
     })();
 });
 

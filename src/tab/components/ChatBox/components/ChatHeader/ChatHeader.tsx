@@ -17,6 +17,7 @@ import {polyfillRuntimeConnect, polyfillStorageLocalGet} from '../../../../privi
 import styles from "./ChatHeader.scss?inline";
 import {withShadowStyles} from '../../../../utils/withShadowStyles';
 import {browser} from '../../../../../common/browser';
+import {ChatDialog} from '../../../../utils/types';
 
 
 type ChatHeaderProps = {
@@ -32,6 +33,8 @@ type ChatHeaderProps = {
     onModelsRefresh: () => void;
     onModelDelete: (modelName: string) => void;
     onClose: () => void;
+    openDialog: ChatDialog | null;
+    onOpenDialog: (dialog: ChatDialog | null) => void;
 }
 
 const SELECT_MODEL_ACTIONS = {
@@ -52,16 +55,16 @@ export const ChatHeader = withShadowStyles(({
     onModelsRefresh,
     onModelDelete,
     onClose,
+    openDialog,
+    onOpenDialog,
 }: ChatHeaderProps) => {
-    const [newModelModalVisible, setNewModelModalVisible] = useState<boolean>(false);
-    const [settingsModalVisible, setSettingsModalVisible] = useState<boolean>(false);
     const [newModel, setNewModel] = useState<string>("");
     const [isModelDownloading, setIsModelDownloading] = useState<boolean>(false);
     const [modelDownloadedPercentage, setModelDownloadedPercentage] = useState<number>(0);
 
     const onModelDownload = (modelName: string) => {
         setNewModel(modelName);
-        setNewModelModalVisible(false);
+        onOpenDialog(null);
 
         if (!modelName) return;
 
@@ -129,7 +132,7 @@ export const ChatHeader = withShadowStyles(({
                     ) : null}
                     {selectedModel ? (
                         <Tooltip text='Model settings'>
-                            <SettingsSvg className='settings-model' onClick={() => setSettingsModalVisible(true)} />
+                            <SettingsSvg className='settings-model' onClick={() => onOpenDialog("modelSettings")} />
                         </Tooltip>
                     ) : null}
                     <select className={`prevent-select${isExpanded ? " expanded" : ""}`}
@@ -140,7 +143,7 @@ export const ChatHeader = withShadowStyles(({
                             const selectedModel = e.target.value;
 
                             if (selectedModel === SELECT_MODEL_ACTIONS.NEW) {
-                                setNewModelModalVisible(true);
+                                onOpenDialog("newModel");
                                 return;
                             }
 
@@ -190,15 +193,15 @@ export const ChatHeader = withShadowStyles(({
                 </div>
             </div>
             <NewModelModal
-                visible={newModelModalVisible}
+                visible={openDialog === "newModel"}
                 richText={newModel}
                 onUpdate={onModelDownload}
                 closeButtonName="Download"
             />
             <LlmSettingsModal
-                visible={settingsModalVisible}
+                visible={openDialog === "modelSettings"}
                 modelName={selectedModel}
-                onClose={() => setSettingsModalVisible(false)}
+                onClose={() => onOpenDialog(null)}
             />
         </>
     );

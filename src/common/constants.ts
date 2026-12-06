@@ -26,4 +26,7 @@ export const MESSAGE_TYPES = {
     START_COMMAND: "startCommand",
     CHECK_COMMAND: "checkCommand",
     CANCEL_COMMAND: "cancelCommand",
+    STORE_ATTACHED_FILE: "storeAttachedFile",
+    READ_ATTACHED_FILE: "readAttachedFile",
+    DELETE_ATTACHED_FILES: "deleteAttachedFiles",
 } as const;

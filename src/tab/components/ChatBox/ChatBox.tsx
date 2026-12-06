@@ -7,7 +7,7 @@
 
 import React, {useRef, useEffect, useState, useCallback, useMemo} from "react";
 import {usePersistentState, useDraggablePosition, useGlobalStorage} from "../../hooks";
-import {ChatBoxIds, ChatMessage, CommandCall, CommandMessageData, CommandResults, CommandRun, ContextUsage, FileData, Message} from "../../utils/types";
+import {AttachedFile, ChatBoxIds, ChatDialog, ChatMessage, CommandCall, CommandMessageData, CommandResults, CommandRun, ContextUsage, Message} from "../../utils/types";
 import {DeleteModelResponse, FetchModelsResponse, LlmModel} from "../../services/ollamaService/types";
 import {DEFAULT_CONTEXT_WINDOW, LLM_SETTINGS_STORAGE_KEY, LlmSettingsMap, getModelSettings, withoutModelSettings} from "../../utils/llmSettings";
 import {MODEL_CONTEXT_STORAGE_KEY, ModelContextMap, resolveContextLimit} from "../../utils/modelContext";
@@ -38,10 +38,13 @@ import {ChatHeader} from "./components/ChatHeader";
 import {useChatLog} from "../../hooks/useChatLog";
 import {Tools} from "./components/Tools";
 import {useKeepInViewport} from "../../hooks/useKeepInViewport";
+import {useContainedWheel} from "../../hooks/useContainedWheel";
 import {startCapture} from "../../features/capture/captureTool";
 import {CapturedTextModal} from "./components/CapturedTextModal";
 import {ReferencesList} from "./components/ReferencesList";
-import {getLanguageForExtension, prefixChatBoxId} from "../../utils/utils";
+import {prefixChatBoxId} from "../../utils/utils";
+import {attachmentsFor, latestSentFiles} from "../../utils/attachedFiles";
+import {useAttachedFiles} from "../../hooks/useAttachedFiles";
 import PromptSvg from '../../assets/eye-solid.svg';
 import CaptureTxtSvg from '../../assets/menu-scale.svg';
 import CaptureImgSvg from '../../assets/media-image.svg';
@@ -57,31 +60,17 @@ import {ATTACHED_TAG, CAPTURED_IMAGE_TAG, CAPTURED_TAG} from "../../utils/consta
 import {FilesModal} from "./components/FilesModal";
 import {PromptModal} from "./components/PromptModal";
 
-const formatMessage = (message: string, {capturedText, capturedImage, attachedFiles}: {capturedText: string, capturedImage: string, attachedFiles: FileData[]}) => {
-    let newMessage = message.replace(
+// Attached files stay out of the text: the message keeps them, and the background reads them in for the model.
+const formatMessage = (message: string, {capturedText, capturedImage}: {capturedText: string, capturedImage: string}) => {
+    const newMessage = message.replace(
         CAPTURED_IMAGE_TAG,
         capturedImage ? (`\n![Captured Image](${capturedImage})\n`) : ""
     );
 
-    let attachedFilesContents: string|undefined = "";
-
-    for(const attachedFile of attachedFiles) {
-        const fileExtension = attachedFile.name.split(".").pop()?.toLowerCase();
-        const language = getLanguageForExtension(fileExtension);
-
-        attachedFilesContents += `\n\`\`\`${language}\n${attachedFile.content}\n\`\`\`\n`;
-    }
-
-    if(attachedFilesContents) {
-        newMessage = newMessage.replace(ATTACHED_TAG, attachedFilesContents);
-    }
-
-    newMessage = newMessage.replace(
+    return newMessage.replace(
         CAPTURED_TAG,
         capturedText ? ("\n```text\n" + capturedText + "\n```\n") : ""
     );
-
-    return newMessage;
 }
 
 const ROLE = {
@@ -89,6 +78,9 @@ const ROLE = {
     SYSTEM: "system",
     ASSISTANT: "assistant"
 } as const;
+
+// One array for every render: the files modal resets its list whenever this changes.
+const NO_FILES: AttachedFile[] = [];
 
 const NO_ANSWER: CommandErrorResponse = {success: false, code: "no_answer", error: "The extension's background script didn't answer."};
 
@@ -101,13 +93,13 @@ const systemMessage = (...parts: string[]): Message[] => {
 // On a line of its own, so a message opening with a fence, a heading or a list keeps it.
 const stamped = (text: string, at?: number) => at === undefined ? text : `${messageTimeStamp(at)}\n${text}`;
 
-// A command reply's results go to the model just before that reply, as a user message.
+// A command reply's results go to the model just before that reply, as a user message. A command's files went to the workflow.
 const toConversation = (messages: Omit<ChatMessage, "id">[]): Message[] => messages
     .filter((msg) => !msg.loading && !msg.modelSwitch)
-    .flatMap((msg) => [
+    .flatMap((msg): Message[] => [
         ...(msg.commandResults ? [{role: ROLE.USER, content: stamped(msg.commandResults.content, msg.commandResults.receivedAt)}] : []),
         msg.sender === ROLE.USER
-            ? {role: ROLE.USER, content: stamped(msg.text, msg.sentAt)}
+            ? {role: ROLE.USER, content: stamped(msg.text, msg.sentAt), ...(msg.attachments && !msg.command ? {files: msg.attachments} : {})}
             : {role: ROLE.ASSISTANT, content: msg.text}
     ]);
 
@@ -146,14 +138,23 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
     const [isLLMResponding, setIsLLMResponding] = useState<boolean>(false);
     const [capturedText, setCapturedText] = usePersistentState<string>("capturedText", "", {tabId, chatBoxId});
     const [capturedImage, setCapturedImage] = usePersistentState<string>("capturedImage", "", {tabId, chatBoxId});
-    const [capturedModalVisible, setCapturedModalVisible] = useState<boolean>(false);
-    const [capturedImageModalVisible, setCapturedImageModalVisible] = useState<boolean>(false);
+    const [openDialog, setOpenDialog] = useState<ChatDialog | null>(null);
+    const [captureDraft, setCaptureDraft] = useState<{text?: string; image?: string}>({});
     const [promptMessage, setPromptMessage, isPromptMessageLoaded] = usePersistentState<string>("promptMessage", "", {tabId, chatBoxId});
-    const [promptModalVisible, setPromptModalVisible] = useState<boolean>(false);
 
-    const [attachedFiles, setAttachedFiles] = usePersistentState<FileData[]>("attachedFiles", [], {tabId, chatBoxId});
+    // Opening or closing any dialog drops a capture that wasn't saved.
+    const showDialog = (dialog: ChatDialog | null) => {
+        setCaptureDraft({});
+        setOpenDialog(dialog);
+    };
+
+    const {attachedFiles, attach, replaceAttachedFiles, releaseFilesOf, releaseAllFiles} = useAttachedFiles(
+        {tabId, chatBoxId},
+        chatLog,
+        (text) => setChatLog({text: `${EXTENSION_NAME}: ${text}`, sender: EXTENSION_NAME})
+    );
     const [contextUsage, setContextUsage] = usePersistentState<ContextUsage>("chatBoxContextUsage", {model: "", promptTokens: 0, replyTokens: 0}, {tabId, chatBoxId});
-    const [attachedFilesModalVisible, setAttachedFilesModalVisible] = useState<boolean>(false);
+    const [viewedAttachment, setViewedAttachment] = useState<{files: AttachedFile[]; index: number} | null>(null);
 
     const [llmSettingsMap, setLlmSettingsMap] = useGlobalStorage<LlmSettingsMap>(LLM_SETTINGS_STORAGE_KEY, {});
     const [modelContextMap] = useGlobalStorage<ModelContextMap>(MODEL_CONTEXT_STORAGE_KEY, {});
@@ -285,6 +286,7 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
     }, []);
 
     useKeepInViewport({ref: boxRef, position, setPosition, isVisible, triggerCheck: isExpanded});
+    useContainedWheel(boxRef);
 
     const streamReply = (
         conversation: Message[],
@@ -511,14 +513,14 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
     // Shared by send and re-send: `history` is the log before the user message.
     const respond = (
         history: ChatMessage[],
-        userMessage: Pick<ChatMessage, "text" | "command">,
+        userMessage: Pick<ChatMessage, "text" | "command" | "attachments">,
         {resendIndex, clearInput}: {resendIndex?: number; clearInput: boolean}
     ) => {
         const isResend = resendIndex !== undefined;
         const sentAt = Date.now();
 
         if (!isResend) {
-            setChatLog({text: userMessage.text, sender: ROLE.USER, command: userMessage.command, sentAt});
+            setChatLog({text: userMessage.text, sender: ROLE.USER, command: userMessage.command, sentAt, attachments: userMessage.attachments});
         }
 
         if (!userMessage.command && !selectedModel) {
@@ -535,6 +537,7 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
                 cancelCommandRun(chatLog[i].id);
             }
 
+            releaseFilesOf(chatLog.slice(resendIndex + 1), chatLog.slice(0, resendIndex + 1));
             editChatLog((log) => rewoundTo(log, chatLog[resendIndex].id, selectedModel, sentAt));
         }
 
@@ -556,23 +559,23 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
         // always replaced it; ScribePal's notes alone mustn't.
         streamReply([
             ...systemMessage(promptMessage, commands.length ? chatCommandsPrompt(commands) : "", MESSAGE_TIME_NOTE),
-            ...toConversation([...history, {sender: ROLE.USER, text: userMessage.text, sentAt}])
+            ...toConversation([...history, {sender: ROLE.USER, text: userMessage.text, sentAt, attachments: userMessage.attachments}])
         ], pendingMessageId, {clearInput, keepModelSystem: !promptMessage.trim()});
     };
 
-    const send = async (text: string, fromInput: boolean) => {
+    const send = async (text: string, fromInput: boolean, files: AttachedFile[] = attachedFiles) => {
         if (text.trim() === "" || isSending.current) return;
 
         isSending.current = true;
 
         try {
-            await sendNow(text, fromInput);
+            await sendNow(text, fromInput, files);
         } finally {
             isSending.current = false;
         }
     };
 
-    const sendNow = async (text: string, fromInput: boolean) => {
+    const sendNow = async (text: string, fromInput: boolean, files: AttachedFile[]) => {
         const commandMessage = parseCommandMessage(text);
 
         if (commandMessage) {
@@ -588,8 +591,9 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
                     command: {
                         name: command.command,
                         description: command.description,
-                        body: buildCommandBody(commandMessage.text, {capturedText, capturedImage, attachedFiles})
-                    }
+                        body: buildCommandBody(commandMessage.text, {capturedText, capturedImage, attachedFiles: files})
+                    },
+                    attachments: attachmentsFor(text, files)
                 }, {clearInput: fromInput});
 
                 return;
@@ -606,13 +610,27 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
             }
         }
 
-        respond(chatLog, {text: formatMessage(text, {capturedText, capturedImage, attachedFiles})}, {clearInput: fromInput});
+        respond(chatLog, {
+            text: formatMessage(text, {capturedText, capturedImage}),
+            attachments: attachmentsFor(text, files)
+        }, {clearInput: fromInput});
     };
 
     const handleSend = () => send(message, true);
 
+    // Its @attached-files passes on the files the conversation is about, whatever is attached now.
     const handleRunSuggestion = (suggestion: string) => {
-        if (!isLLMResponding) send(suggestion, false);
+        if (isLLMResponding) return;
+
+        const files = latestSentFiles(chatLog);
+
+        if (suggestion.includes(ATTACHED_TAG) && !files) {
+            setChatLog({text: `${EXTENSION_NAME}: No message in this chat sent files for ${ATTACHED_TAG} to pass on to the command.`, sender: EXTENSION_NAME});
+
+            return;
+        }
+
+        send(suggestion, false, files);
     };
 
     const handleSkipSuggestion = (messageId: string) => {
@@ -661,6 +679,8 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
             cancelCommandRun(messageId);
         }
 
+        releaseAllFiles();
+
         (async () => {
             const tabStorage = await polyfillGetTabStorage(tabId);
 
@@ -707,6 +727,7 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
             setIsLLMResponding(false);
         }
 
+        releaseFilesOf(chatLog.filter((msg) => msg.id === messageId), chatLog.filter((msg) => msg.id !== messageId));
         editChatLog((log) => withoutStraySwitches(log.filter((msg) => msg.id !== messageId)));
 
         // The old count would now read high, and nothing will re-measure until the next send.
@@ -729,32 +750,14 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
     const fileInputRef = useRef<HTMLInputElement>(null);
 
     const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-        const files = event.target.files;
+        const files = [...(event.target.files ?? [])];
 
-        if (!files) return;
+        if (!files.length) return;
 
-        if (files.length > 0) {
-            for (let i = 0; i < files.length; i++) {
-                const file = files[i];
-                const reader = new FileReader();
+        attach(files);
 
-                reader.onload = (e) => {
-                    const fileContent = e.target?.result as string;
-
-                    const fileData: FileData = {
-                        name: file.name,
-                        content: fileContent,
-                    };
-
-                    setAttachedFiles((prevFiles) => [...prevFiles, fileData]);
-                };
-
-                reader.readAsText(file);
-            }
-
-            if (fileInputRef.current) {
-                fileInputRef.current.value = "";
-            }
+        if (fileInputRef.current) {
+            fileInputRef.current.value = "";
         }
     };
 
@@ -784,6 +787,8 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
                 onExpand={handleExpand}
                 onMinimize={handleMinimize}
                 onClose={handleClose}
+                openDialog={openDialog}
+                onOpenDialog={showDialog}
             />
             {!isMinimized && (
                 <>
@@ -802,6 +807,7 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
                         commandNames={commandNames}
                         onRunSuggestion={handleRunSuggestion}
                         onSkipSuggestion={handleSkipSuggestion}
+                        onViewAttachment={(files, index) => { setViewedAttachment({files, index}); showDialog("attachmentViewer"); }}
                     />
                     <input
                         ref={fileInputRef}
@@ -809,7 +815,6 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
                         name="attachments"
                         aria-label="Attach files"
                         multiple
-                        accept=".txt,.md,.html,.css,.scss,.js,.ts,.tsx,.json,.xml,.csv,.yaml,.yml,.ini,.log,.sh,.sql,.py,.java,.c,.cpp,.h,.bat,.env"
                         style={{display: "none"}}
                         onChange={handleFileChange}
                     />
@@ -821,8 +826,8 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
                                 startCapture((capturedText) => {
                                     toggleChatVisibility(true);
 
-                                    setCapturedText(capturedText);
-                                    setCapturedModalVisible(true);
+                                    showDialog("capturedText");
+                                    setCaptureDraft({text: capturedText});
                                 });
                             },
                             label: <>Capture <CaptureTxtSvg className={capturedText ? "icon" : ""} /></>,
@@ -835,8 +840,8 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
                                 startCaptureImage((capturedImageBase64) => {
                                     toggleChatVisibility(true);
 
-                                    setCapturedImage(capturedImageBase64);
-                                    setCapturedImageModalVisible(true);
+                                    showDialog("capturedImage");
+                                    setCaptureDraft({image: capturedImageBase64});
                                 });
                             },
                             label: <>Capture <CaptureImgSvg className={capturedImage ? "icon" : ""} /></>,
@@ -853,7 +858,7 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
                         },
                         {
                             call: () => {
-                                setPromptModalVisible(true);
+                                showDialog("prompt");
                             },
                             label: "Prompt",
                             tooltip: "add prompt",
@@ -866,7 +871,7 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
                                 text: CAPTURED_TAG,
                                 tooltip: "Click to view captured text",
                                 onClick: () => {
-                                    setCapturedModalVisible(true);
+                                    showDialog("capturedText");
                                 },
                                 onClose: () => {
                                     setCapturedText("");
@@ -878,7 +883,7 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
                                 text: CAPTURED_IMAGE_TAG,
                                 tooltip: "Click to view captured image",
                                 onClick: () => {
-                                    setCapturedImageModalVisible(true);
+                                    showDialog("capturedImage");
                                 },
                                 onClose: () => {
                                     setCapturedImage("");
@@ -890,35 +895,39 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
                                 text: ATTACHED_TAG,
                                 tooltip: "Click to view attached files",
                                 onClick: () => {
-                                    setAttachedFilesModalVisible(true);
+                                    showDialog("attachedFiles");
                                 },
                                 onClose: () => {
-                                    setAttachedFiles([]);
+                                    replaceAttachedFiles([]);
                                 }
                             }
                         ] : []),
 
                     ]} />
                     <CapturedTextModal
-                        visible={capturedModalVisible}
-                        richText={capturedText}
-                        closeButtonName="Save"
-                        onUpdate={(txt:string) => { setCapturedText(txt); setCapturedModalVisible(false); }} />
+                        visible={openDialog === "capturedText"}
+                        richText={captureDraft.text ?? capturedText}
+                        savedRichText={capturedText}
+                        onUpdate={(txt:string) => { setCapturedText(txt); showDialog(null); }} />
                     <FilesModal
-                        visible={attachedFilesModalVisible}
+                        visible={openDialog === "attachedFiles"}
                         files={attachedFiles}
-                        closeButtonName="Save"
-                        onUpdate={(files: FileData[]) => { setAttachedFiles(files); setAttachedFilesModalVisible(false); }} />
+                        onUpdate={(files: AttachedFile[]) => { replaceAttachedFiles(files); showDialog(null); }} />
+                    <FilesModal
+                        visible={openDialog === "attachmentViewer"}
+                        files={viewedAttachment?.files ?? NO_FILES}
+                        selectedIndex={viewedAttachment?.index}
+                        readOnly={true}
+                        onUpdate={() => showDialog(null)} />
                     <ImageModal
-                        visible={capturedImageModalVisible}
-                        imageBase64={capturedImage}
-                        closeButtonName="Save"
-                        onUpdate={(txt:string) => { setCapturedImage(txt); setCapturedImageModalVisible(false); }} />
+                        visible={openDialog === "capturedImage"}
+                        imageBase64={captureDraft.image ?? capturedImage}
+                        savedImageBase64={capturedImage}
+                        onUpdate={(txt:string) => { setCapturedImage(txt); showDialog(null); }} />
                     <PromptModal
-                        visible={promptModalVisible}
+                        visible={openDialog === "prompt"}
                         prompt={promptMessage}
-                        closeButtonName="Save"
-                        onUpdate={(txt:string) => { setPromptMessage(txt); setPromptModalVisible(false); }} />
+                        onUpdate={(txt:string) => { setPromptMessage(txt); showDialog(null); }} />
                     <ChatInput
                         message={message}
                         onMessageChange={setMessage}

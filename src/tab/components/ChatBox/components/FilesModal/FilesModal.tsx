@@ -5,33 +5,119 @@
  *    See the LICENSE file in the project root for more information.    *
  ************************************************************************/
 
-import React, {useState, useEffect} from "react";
+import React, {useState, useEffect, useMemo} from "react";
 import styles from "./FilesModal.scss?inline";
 import {withShadowStyles} from "../../../../utils/withShadowStyles";
-import {FileData} from "../../../../utils/types";
+import {AttachedFile} from "../../../../utils/types";
+import {base64ToBytes, decodeText, formatFileSize} from "../../../../utils/attachedFiles";
+import {readStoredFile} from "../../../../features/attachedFiles/attachedFiles";
 import DeleteFileSvg from '../../../../assets/bin-full.svg';
+import SpinnerSvg from '../../../../assets/refresh-double.svg';
 import {Tooltip} from "../Tooltip";
+import {SaveOrCloseLabel} from "../SaveOrCloseLabel";
 
 type FilesModalProps = {
     visible: boolean;
-    files: FileData[];
-    closeButtonName?: string;
-    onUpdate: (files: FileData[]) => void;
+    files: AttachedFile[];
+    selectedIndex?: number;
+    readOnly?: boolean;
+    onUpdate: (files: AttachedFile[]) => void;
+};
+
+type StoredContent = {id: string} & ({base64: string} | {error: string});
+
+const useStoredContent = (file: AttachedFile | null): StoredContent | null => {
+    const [content, setContent] = useState<StoredContent | null>(null);
+
+    useEffect(() => {
+        if (!file) return;
+
+        let isCurrent = true;
+
+        readStoredFile(file.id).then((read) => {
+            if (isCurrent) setContent({id: file.id, ...read});
+        });
+
+        return () => {
+            isCurrent = false;
+        };
+    }, [file]);
+
+    return content && content.id === file?.id ? content : null;
+};
+
+const FileDetails = ({file}: {file: AttachedFile}) => (
+    <div className="file-preview">
+        <dl>
+            <dt>Type</dt>
+            <dd>{file.mimeType}</dd>
+            <dt>Size</dt>
+            <dd>{formatFileSize(file.size)}</dd>
+        </dl>
+        <p>This file can&apos;t be shown here. ScribePal&apos;s model sees only its name; a command gets the file itself.</p>
+    </div>
+);
+
+const Loading = () => (
+    <div className="file-preview-loading" role="status" aria-label="Loading">
+        <SpinnerSvg className="file-preview-spinner" />
+    </div>
+);
+
+// Hidden until the browser has decoded it: a large image shows nothing for a while after its bytes arrive.
+const ImagePreview = ({file, base64}: {file: AttachedFile; base64?: string}) => {
+    const [isShown, setIsShown] = useState(false);
+
+    return (
+        <div className="file-preview">
+            {!isShown && <Loading />}
+            {base64 !== undefined && (
+                <img
+                    className={isShown ? "" : "loading"}
+                    src={`data:${file.mimeType};base64,${base64}`}
+                    alt={file.name}
+                    onLoad={() => setIsShown(true)}
+                />
+            )}
+        </div>
+    );
+};
+
+const FilePreview = ({file}: {file: AttachedFile | null}) => {
+    const content = useStoredContent(file?.kind === "binary" ? null : file);
+    const base64 = content && "base64" in content ? content.base64 : undefined;
+    const text = useMemo(() => (file?.kind === "text" && base64 !== undefined ? decodeText(base64ToBytes(base64)) : ""), [file, base64]);
+
+    if (!file) return <textarea className="textarea" name="fileContent" aria-label="File content" value="" readOnly={true} />;
+
+    if (file.kind === "binary") return <FileDetails file={file} />;
+
+    if (content && "error" in content) return <div className="file-preview">{content.error}</div>;
+
+    if (file.kind === "image") return <ImagePreview key={file.id} file={file} base64={base64} />;
+
+    if (!content) return <div className="file-preview"><Loading /></div>;
+
+    return <textarea className="textarea" name="fileContent" aria-label="File content" value={text} readOnly={true} />;
 };
 
 export const FilesModal = withShadowStyles(({
     visible,
     files: filesRef,
+    selectedIndex = 0,
+    readOnly = false,
     onUpdate,
-    closeButtonName = "Close",
 }:FilesModalProps) => {
     const [files, setFiles] = useState(filesRef);
-    const [selectedFile, setSelectedFile] = useState<FileData | null>(filesRef[0]);
+    const [selectedFile, setSelectedFile] = useState<AttachedFile | null>(filesRef[selectedIndex] ?? null);
 
+    // Reset on each opening: an edit dropped by opening another dialog mustn't come back.
     useEffect(() => {
+        if (!visible) return;
+
         setFiles(filesRef);
-        setSelectedFile(filesRef[0]);
-    }, [filesRef]);
+        setSelectedFile(filesRef[selectedIndex] ?? null);
+    }, [visible, filesRef, selectedIndex]);
 
     if (!visible) return null;
 
@@ -41,7 +127,7 @@ export const FilesModal = withShadowStyles(({
                 <ul className="list-group">
                     {files.map((file, index) => (
                         <li
-                            key={index}
+                            key={file.id}
                             className={`menu-item list-group-item${selectedFile === file ? ' selected' : ''}`}
                             onClick={() => setSelectedFile(file)}>
                             <span
@@ -49,36 +135,32 @@ export const FilesModal = withShadowStyles(({
                                 className="file-name">
                                 {file.name}
                             </span>
-                            <Tooltip text='Delete file'>
-                                <DeleteFileSvg className="delete-file" onClick={(e) => {
-                                    e.preventDefault();
-                                    e.stopPropagation();
+                            {!readOnly && (
+                                <Tooltip text='Delete file'>
+                                    <DeleteFileSvg className="delete-file" onClick={(e) => {
+                                        e.preventDefault();
+                                        e.stopPropagation();
 
-                                    const newFiles = [...files];
+                                        const newFiles = [...files];
 
-                                    newFiles.splice(index, 1);
+                                        newFiles.splice(index, 1);
 
-                                    if(selectedFile === file) {
-                                        setSelectedFile(null);
-                                    }
+                                        if(selectedFile === file) {
+                                            setSelectedFile(null);
+                                        }
 
-                                    setFiles(newFiles);
-                                }} />
-                            </Tooltip>
+                                        setFiles(newFiles);
+                                    }} />
+                                </Tooltip>
+                            )}
                         </li>
                     ))}
                 </ul>
-                <textarea
-                    className={"textarea"}
-                    name="fileContent"
-                    aria-label="File content"
-                    value={selectedFile ? selectedFile.content : ""}
-                    readOnly={true}
-                />
+                <FilePreview file={selectedFile} />
             </div>
             <div className="modal-buttons">
-                <button onClick={() => { setFiles([]); onUpdate([]) }}>Clear</button>
-                <button onClick={() => { onUpdate(files) }}>{closeButtonName}</button>
+                {!readOnly && <button onClick={() => { setFiles([]); onUpdate([]) }}>Clear</button>}
+                <button onClick={() => { onUpdate(files) }}><SaveOrCloseLabel isChanged={files !== filesRef} /></button>
             </div>
         </div>
     );

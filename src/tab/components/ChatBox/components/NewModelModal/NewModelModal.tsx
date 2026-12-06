@@ -26,9 +26,10 @@ export const NewModelModal = withShadowStyles(({
 }: NewModelModalProps) => {
     const [text, setText] = useState(richText);
 
+    // Reset on each opening: an edit dropped by opening another dialog mustn't come back.
     useEffect(() => {
-        setText(richText);
-    }, [richText]);
+        if (visible) setText(richText);
+    }, [visible, richText]);
 
     if (!visible) return null;
 
@@ -43,8 +44,8 @@ export const NewModelModal = withShadowStyles(({
                 />
             </div>
             <div className="modal-buttons">
-                <button onClick={() => { setText(""); onUpdate(""); }}>Clear</button>
-                <button onClick={() => { onUpdate(text); }}>{closeButtonName}</button>
+                <button onClick={() => { onUpdate(""); }}>Close</button>
+                <button disabled={!text.trim()} onClick={() => { onUpdate(text); }}>{closeButtonName}</button>
             </div>
         </div>
     );

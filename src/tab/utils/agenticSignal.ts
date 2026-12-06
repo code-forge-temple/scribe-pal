@@ -7,7 +7,7 @@
 
 import {EXTENSION_NAME} from "../../common/constants";
 import {ATTACHED_TAG, CAPTURED_IMAGE_TAG, CAPTURED_TAG} from "./constants";
-import {CommandBody, CommandRun, FileData} from "./types";
+import {AttachedFile, ChatCommandBody, CommandFile, CommandRun} from "./types";
 import {AgenticSignalCommand, FetchCommandsResponse} from "../services/agenticSignalService/types";
 
 export const AGENTIC_SIGNAL_URL_STORAGE_KEY = "agenticSignalUrl";
@@ -18,12 +18,6 @@ export const TOKEN_NOT_RECOGNIZED = "Add a connection in Agentic Signal's Settin
 // Nothing here counts tokens, so a result is cut by characters.
 const RESULTS_SHARE_OF_CONTEXT = 0.5;
 const CHARS_PER_TOKEN = 3;
-
-const MIME_TYPES: Record<string, string> = {
-    md: "text/markdown",
-    json: "application/json",
-    csv: "text/csv",
-};
 
 export const normalizeAgenticSignalUrl = (url: string): string | null => {
     let parsed: URL;
@@ -52,21 +46,7 @@ export const parseCommandMessage = (message: string): {command: string; text: st
     return match ? {command: match[1].toLowerCase(), text: (match[2] ?? "").trim()} : null;
 };
 
-// btoa() takes Latin-1 only, and spreading a whole large file into fromCharCode overflows the stack.
-const utf8ToBase64 = (text: string): string => {
-    const bytes = new TextEncoder().encode(text);
-    let binary = "";
-
-    for (let i = 0; i < bytes.length; i += 0x8000) {
-        binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-    }
-
-    return btoa(binary);
-};
-
-const mimeTypeFor = (fileName: string): string => MIME_TYPES[fileName.split(".").pop()?.toLowerCase() ?? ""] ?? "text/plain";
-
-const imageFile = (dataUrl: string): CommandBody["value"]["files"][number] | null => {
+const imageFile = (dataUrl: string): CommandFile | null => {
     const match = /^data:([\w.+-]+\/[\w.+-]+)?[^,]*;base64,([\s\S]*)$/.exec(dataUrl);
 
     if (!match) return null;
@@ -79,16 +59,12 @@ const imageFile = (dataUrl: string): CommandBody["value"]["files"][number] | nul
 
 export const buildCommandBody = (
     text: string,
-    {capturedText, capturedImage, attachedFiles}: {capturedText: string, capturedImage: string, attachedFiles: FileData[]}
-): CommandBody => {
-    const files: CommandBody["value"]["files"] = [];
+    {capturedText, capturedImage, attachedFiles}: {capturedText: string, capturedImage: string, attachedFiles: AttachedFile[]}
+): ChatCommandBody => {
+    const files: ChatCommandBody["value"]["files"] = [];
 
     if (text.includes(ATTACHED_TAG)) {
-        files.push(...attachedFiles.map((file) => ({
-            name: file.name,
-            base64: utf8ToBase64(file.content),
-            mimeType: mimeTypeFor(file.name)
-        })));
+        files.push(...attachedFiles.map(({name, mimeType, id}) => ({name, mimeType, fileId: id})));
     }
 
     const image = text.includes(CAPTURED_IMAGE_TAG) && capturedImage ? imageFile(capturedImage) : null;
@@ -192,7 +168,8 @@ The commands:
 ${list}
 
 - Suggest one when the user asks for something the conversation can't fully answer: a new angle or aspect of a topic, a comparison with something earlier results didn't cover, a different place, or more recent information. Answer first from what you have, saying what it doesn't cover, then suggest the command that would find out. Don't stretch earlier results to a question they weren't about, and don't present your own memory as if it had been looked up.
-- Don't suggest one when the question is about the conversation itself: summarising, explaining or rewording earlier answers or results, or the text, files and images the user shared.
+- Don't suggest one when the question is about the conversation itself: summarising, explaining or rewording earlier answers or results, or the text, files and images the user shared, unless a command reads such files (below).
+- The user's messages may come with files: sections after their text headed ### File name "…" or ### Image N (file name "…") attached. To pass those files to a command whose description says it reads files (images, documents…), write ${ATTACHED_TAG} in its input where you refer to them, for example: what does ${ATTACHED_TAG} show? Never write it for any other command.
 - Suggest at most one, as the very last thing in the reply, in exactly this form: the command and its input on one line, the input a complete request worded from the conversation (the topic together with the angle asked about).
 
 ${fence}${COMMAND_SUGGESTION_LANGUAGE}

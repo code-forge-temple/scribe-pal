@@ -16,6 +16,12 @@
         button {
             @include mixins.button-style;
             margin-left: 10px;
+
+            &:disabled {
+                opacity: 0.5;
+                cursor: default;
+                background-color: #0078d7;
+            }
         }
     }
 }

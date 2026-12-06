@@ -27,6 +27,7 @@
         "activeTab",
         "scripting",
         "storage",
+        "unlimitedStorage",
         "webNavigation",
         "notifications",
         "commands"

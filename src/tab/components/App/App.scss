@@ -3,6 +3,8 @@
 *:not(style):not(svg):not(svg *) {
     all: unset;
     box-sizing: border-box;
+    // A scroll (a touchpad's glide too) that reaches its end doesn't go on to scroll the page.
+    overscroll-behavior: contain;
 }
 
 ::-webkit-scrollbar {

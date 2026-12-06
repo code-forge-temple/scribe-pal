@@ -71,6 +71,60 @@
             height: auto;
             white-space: pre-wrap;
         }
+
+        .file-preview {
+            @include mixins.main-textarea;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            width: 600px;
+            height: auto;
+            overflow: auto;
+            font-family: inherit;
+
+            img {
+                display: block;
+                max-width: 100%;
+                margin: auto;
+
+                &.loading {
+                    display: none;
+                }
+            }
+
+            .file-preview-loading {
+                display: flex;
+                flex: 1;
+                align-items: center;
+                justify-content: center;
+            }
+
+            .file-preview-spinner {
+                display: block;
+                height: 36px;
+                width: auto;
+                color: vars.$default-hover-color;
+                animation: file-preview-spin 0.8s linear infinite;
+            }
+
+            dl {
+                display: grid;
+                grid-template-columns: auto 1fr;
+                gap: 4px 12px;
+                margin: 0;
+            }
+
+            dt {
+                display: block;
+                font-weight: bold;
+            }
+
+            dd,
+            p {
+                display: block;
+                margin: 0;
+            }
+        }
     }
 
     .modal-buttons {
@@ -85,12 +139,23 @@
     }
 }
 
+@keyframes file-preview-spin {
+    from {
+        transform: rotate(0deg);
+    }
+
+    to {
+        transform: rotate(360deg);
+    }
+}
+
 .dark-theme {
     .attached-files-modal {
         background: commonVars.$dark-theme-primary-color;
         border-color: commonVars.$dark-theme-primary-color;
 
-        .textarea{
+        .textarea,
+        .file-preview {
             background: commonVars.$dark-theme-secondary-color;
             color: white;
             border-color: commonVars.$dark-theme-secondary-color;

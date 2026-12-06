@@ -21,6 +21,13 @@
         padding: 0;
         width: auto;
 
+        .message-attachments {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5em 0;
+            margin-top: 5px;
+        }
+
         .sender {
             color: #333;
             display: flex;

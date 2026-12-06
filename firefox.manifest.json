@@ -19,6 +19,7 @@
     "permissions": [
         "activeTab",
         "storage",
+        "unlimitedStorage",
         "webNavigation",
         "notifications",
         "<all_urls>"

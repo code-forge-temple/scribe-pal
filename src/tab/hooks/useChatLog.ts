@@ -7,14 +7,23 @@
 
 import {useState, useEffect, useCallback} from 'react';
 import {EXTENSION_NAME} from '../../common/constants';
-import {ChatBoxIds, ChatMessage, CommandCall, CommandResults, CommandRun} from '../utils/types';
+import {AttachedFile, ChatBoxIds, ChatMessage, CommandCall, CommandResults, CommandRun} from '../utils/types';
 import {generateUniqueId} from '../utils/utils';
 import {polyfillGetTabStorage} from '../privilegedAPIs/privilegedAPIs';
 import {updateChatBoxStorage} from '../utils/tabStorage';
+import {CHAT_LOG_STORAGE_KEY} from '../utils/constants';
 
 export type Sender = "user" | typeof EXTENSION_NAME;
 
-export type NewChatLogParams = { text: string; sender: Sender; loading?: boolean; command?: CommandCall; commandRun?: CommandRun; sentAt?: number };
+export type NewChatLogParams = {
+    text: string;
+    sender: Sender;
+    loading?: boolean;
+    command?: CommandCall;
+    commandRun?: CommandRun;
+    sentAt?: number;
+    attachments?: AttachedFile[];
+};
 export type ExistingChatLogParams = {
     text: string;
     messageId: string;
@@ -34,7 +43,7 @@ export const useChatLog = ({tabId, chatBoxId}: ChatBoxIds) => {
     useEffect(() => {
         (async () => {
             const currentTab = await polyfillGetTabStorage(tabId);
-            const storedLog = currentTab.chatBoxes?.[chatBoxId]?.chatBoxChatLog;
+            const storedLog = currentTab.chatBoxes?.[chatBoxId]?.[CHAT_LOG_STORAGE_KEY];
 
             if (storedLog !== undefined) {
                 setChatLogState(storedLog);
@@ -46,7 +55,7 @@ export const useChatLog = ({tabId, chatBoxId}: ChatBoxIds) => {
 
     const persistChatLog = useCallback((log: ChatMessage[]) => {
         updateChatBoxStorage({tabId, chatBoxId}, (chatBoxStorage) => {
-            chatBoxStorage["chatBoxChatLog"] = log;
+            chatBoxStorage[CHAT_LOG_STORAGE_KEY] = log;
         });
     }, [tabId, chatBoxId]);
 

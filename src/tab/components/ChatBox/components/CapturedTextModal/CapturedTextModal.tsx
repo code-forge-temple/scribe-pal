@@ -9,26 +9,29 @@ import React, {useState, useEffect} from "react";
 import styles from "./CapturedTextModal.scss?inline";
 import {withShadowStyles} from "../../../../utils/withShadowStyles";
 import {RichTextArea} from "../RichTextArea";
+import {SaveOrCloseLabel} from "../SaveOrCloseLabel";
 
 
 type CapturedTextModalProps = {
     visible: boolean;
     richText: string;
-    closeButtonName?: string;
+    // What's stored: richText is a new capture until Save stores it.
+    savedRichText: string;
     onUpdate: (updatedText: string) => void;
 };
 
 export const CapturedTextModal = withShadowStyles(({
     visible,
     richText,
+    savedRichText,
     onUpdate,
-    closeButtonName = "Close",
 }: CapturedTextModalProps) => {
     const [text, setText] = useState(richText);
 
+    // Reset on each opening: an edit dropped by opening another dialog mustn't come back.
     useEffect(() => {
-        setText(richText);
-    }, [richText]);
+        if (visible) setText(richText);
+    }, [visible, richText]);
 
     if (!visible) return null;
 
@@ -43,7 +46,7 @@ export const CapturedTextModal = withShadowStyles(({
             </div>
             <div className="modal-buttons">
                 <button onClick={() => { setText(""); onUpdate(""); }}>Clear</button>
-                <button onClick={() => { onUpdate(text); }}>{closeButtonName}</button>
+                <button onClick={() => { onUpdate(text); }}><SaveOrCloseLabel isChanged={text !== savedRichText} /></button>
             </div>
         </div>
     );

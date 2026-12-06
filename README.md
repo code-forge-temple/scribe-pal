@@ -57,7 +57,7 @@ It is compatible with all Chromium and Gecko-based browsers: Chrome, Vivaldi, Op
 - **Context Usage Gauge:** A circular indicator to the right of the model selector shows how much of the context window the conversation is using, based on the exact token counts Ollama reports for the last response. It shifts from green to amber to red as the window fills.
 - **Advanced Capture Tools:** Options for capturing both text and images are available. Captured content is inserted directly into your chat using special tags (`@captured-text` for text and `@captured-image` for images).
 - **Prompt Customization:** Adjust and customize prompts to instruct the AI model on how to generate responses.
-- **File Attachments:** Upload files to the chat interface and reference them in discussions using the `@attached-files` tag.
+- **File Attachments:** Attach files of any type and reference them in discussions using the `@attached-files` tag. A sent message lists them as tags; click one to view the file.
 - **Agentic Signal Commands:** Start a message with `/` to run one of your [Agentic Signal](https://github.com/code-forge-temple/agentic-signal) workflows instead of asking the model, e.g. `/research solid-state batteries`. The `@` items you mention go along with it, and the selected model answers from the workflow's result. The model also knows your commands, and can end a reply by suggesting one, worded from the conversation, for you to run or skip.
 
 ## Prerequisites
@@ -237,8 +237,8 @@ To install the the compiled extension, for:
    - Click “Show ScribePal chat” in the popup or press Ctrl+Shift+Y.
    - A responsive, draggable chat box will open on the active webpage.
    - Use the chat interface to send messages to the Ollama AI service, review conversation history, and manage models.
-   - Additional features include capturing selected HTML content (that can be referenced in the discussion with `@captured-text` tag), capturing an image of an area on the page (that can be referenced in the discussion with `@captured-image` tag) for VISION LLMs, and customizing prompts (to instruct the loaded model on how to answer).
-   - You can also attach files to the chat using the **Attach Files** button. Uploaded files can be referenced in the discussion using the `@attached-files` tag.
+   - Additional features include capturing selected HTML content (that can be referenced in the discussion with `@captured-text` tag), capturing an image of an area on the page (that can be referenced in the discussion with `@captured-image` tag) for VISION LLMs (a new capture opens in its dialog, and **Save** keeps it), and customizing prompts (to instruct the loaded model on how to answer).
+   - You can also attach files of any type to the chat using the **Attach Files** button. Uploaded files can be referenced in the discussion using the `@attached-files` tag. The model gets a text file's text and an image as an image (for VISION LLMs); other files, such as a PDF, only by name (a command gets them whole). The message shows a tag for each file: click one to view it. A file stays stored as long as a message in the chat or the attachments list uses it.
    - Click the ⚙️ icon next to the model selector to open that model's settings: toggle **Thinking** on for reasoning-capable models, optionally override the **Temperature** used for sampling, and optionally set the **Context size**.
 
 4. **Reviewing the Model's Reasoning:**
@@ -261,11 +261,11 @@ To install the the compiled extension, for:
 
 7. **Running Agentic Signal Commands:**
    - Start a message with `/` to see the commands your Agentic Signal offers, each with what it does. A command is offered while a workflow with a **Workflow Input** for it is open in one of your Agentic Signal layers with **Run** switched on. When none is offered, the menu says so, along with the reason if Agentic Signal couldn't be asked (a wrong token, for example, or an address where something other than Agentic Signal answers).
-   - Send `/<command> <your request>`, e.g. `/research solid-state batteries @attached-files`. The text after the command goes to the workflow with `@captured-text` written into it; `@attached-files` and `@captured-image` go as files. Only the items you mention are sent.
+   - Send `/<command> <your request>`, e.g. `/research solid-state batteries @attached-files`. The text after the command goes to the workflow with `@captured-text` written into it; `@attached-files` and `@captured-image` go as files, whatever their type. Only the items you mention are sent.
    - While it runs, the chat shows “Running /research on Agentic Signal…”. Long runs are fine: the chat box checks on the run every few seconds, and picks it up again if the page reloads. Deleting that message, or closing the chat box, cancels the run.
    - When it finishes, the selected model answers from the result. The result itself is folded above the answer under “Results of /research”. With no model selected, the result is shown as it came.
    - **Rewind & resend** on a command message runs the command again with the same input.
-   - The model is told which commands are on offer (alongside your Prompt, without showing in the chat). When a question needs more than the conversation holds, it answers what it can and ends with a suggestion such as “Run **/research**: battery recycling?”. **Run** sends it as if you had typed it, leaving whatever you were typing in the input; **Skip** sets it aside.
+   - The model is told which commands are on offer (alongside your Prompt, without showing in the chat). When a question needs more than the conversation holds, it answers what it can and ends with a suggestion such as “Run **/research**: battery recycling?”. **Run** sends it as if you had typed it, leaving whatever you were typing in the input; **Skip** sets it aside. For a command that reads files, the suggestion includes `@attached-files`, and **Run** passes on the files of the latest message that sent some, whatever is attached now.
    - Without the Agentic Signal URL set, a message starting with `/` goes to the model as before.
 
 Some short video tutorials on how to use the plugin:
