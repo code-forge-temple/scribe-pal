@@ -24,6 +24,7 @@ ScribePal is an Open Source intelligent browser extension that leverages AI to e
             - [I. For development](#i-for-development)
             - [II. For production](#ii-for-production)
         - [Linting](#linting)
+        - [Testing](#testing)
         - [Load in browser](#load-in-browser)
     - [Alternative Installation Options](#alternative-installation-options)
         - [A. Install via Browser Stores](#a-install-via-browser-stores)
@@ -176,6 +177,21 @@ To lint the project, run:
 ```sh
 npm run lint
 ```
+
+### Testing
+
+Unit and component tests (Vitest, a few seconds):
+```sh
+npm test
+```
+
+Browser tests (Playwright): they build the Chrome extension, load it in a headless Chromium and drive the chat box on a test page, against a local server standing in for Ollama and Agentic Signal, so neither needs to run. The first time, install the browser:
+```sh
+npx playwright install chromium
+npm run test:e2e
+```
+To run one file, build first (`npm run dev:chrome`), then for example `npx playwright test e2e/attachments.spec.ts`.
+
 ### Load in browser
 
 Follow these [installation intructions](#installing-in-the-browser).

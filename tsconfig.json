@@ -22,6 +22,8 @@
     },
     "include": [
         "src",
+        "e2e",
+        "playwright.config.ts",
         "libs/opencv/opencv.js"
     ],
     "exclude": ["node_modules", "dist"]
