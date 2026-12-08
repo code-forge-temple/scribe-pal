@@ -1,0 +1,119 @@
+/************************************************************************
+ *    Copyright (C) 2026 Code Forge Temple                              *
+ *    This file is part of scribe-pal project                           *
+ *    Licensed under the GNU General Public License v3.0.               *
+ *    See the LICENSE file in the project root for more information.    *
+ ************************************************************************/
+
+import {describe, expect, it} from "vitest";
+import {
+    buildCommandBody,
+    chatCommandsPrompt,
+    commandFailureText,
+    commandResultsMessage,
+    commandsNotice,
+    formatCommandResult,
+    isEmptyCommandResult,
+    normalizeAgenticSignalUrl,
+    parseCommandMessage,
+    parseCommandSuggestion
+} from "./agenticSignal";
+import {AttachedFile} from "./types";
+
+const PNG_DATA_URL = "data:image/png;base64,iVBORw0KGgo=";
+
+const attached = (name: string): AttachedFile => ({id: `id-${name}`, name, mimeType: "text/plain", size: 3, kind: "text"});
+
+describe("the Agentic Signal address", () => {
+    it("ends at /workflows/, whatever was pasted", () => {
+        expect(normalizeAgenticSignalUrl("http://localhost:8001")).toBe("http://localhost:8001/workflows/");
+        expect(normalizeAgenticSignalUrl(" http://192.168.1.5:8001/workflows ")).toBe("http://192.168.1.5:8001/workflows/");
+        expect(normalizeAgenticSignalUrl("https://host/base/?x=1#y")).toBe("https://host/base/workflows/");
+    });
+
+    it("refuses what isn't an http(s) address", () => {
+        expect(normalizeAgenticSignalUrl("ftp://host")).toBeNull();
+        expect(normalizeAgenticSignalUrl("not a url")).toBeNull();
+    });
+});
+
+describe("a command message", () => {
+    it("is a /command at the start, in lower case, with the rest as its text", () => {
+        expect(parseCommandMessage("  /Research solid-state batteries ")).toEqual({command: "research", text: "solid-state batteries"});
+        expect(parseCommandMessage("/medical-analysis")).toEqual({command: "medical-analysis", text: ""});
+    });
+
+    it("isn't a path or a slash later in the text", () => {
+        expect(parseCommandMessage("/etc/hosts")).toBeNull();
+        expect(parseCommandMessage("what is 1/2?")).toBeNull();
+    });
+});
+
+describe("a command's body", () => {
+    it("sends the attached files by key and the captured image as a file, only when the text names them", () => {
+        const body = buildCommandBody("check @attached-files and @captured-image", {capturedText: "", capturedImage: PNG_DATA_URL, attachedFiles: [attached("a.txt")]});
+
+        expect(body.value.files).toEqual([
+            {name: "a.txt", mimeType: "text/plain", fileId: "id-a.txt"},
+            {name: "captured-image.png", base64: "iVBORw0KGgo=", mimeType: "image/png"},
+        ]);
+        expect(body.value.text).toBe("check and");
+    });
+
+    it("writes the captured text into the text, and sends nothing the text doesn't name", () => {
+        const body = buildCommandBody("summarise @captured-text please", {capturedText: "Some page text.", capturedImage: PNG_DATA_URL, attachedFiles: [attached("a.txt")]});
+
+        expect(body.value.text).toBe("summarise \n```text\nSome page text.\n```\n please");
+        expect(body.value.files).toEqual([]);
+    });
+});
+
+describe("what the chat says about commands", () => {
+    it("says nothing about the / menu without Agentic Signal set up, and why it's empty otherwise", () => {
+        expect(commandsNotice(undefined)).toBeUndefined();
+        expect(commandsNotice({success: false, code: "not_configured", error: "x"})).toBeUndefined();
+        expect(commandsNotice({success: false, code: "unauthorized", error: "Token refused."})).toBe("No commands available: Token refused.");
+        expect(commandsNotice({success: true, commands: []})).toContain("no workflow is running for them");
+        expect(commandsNotice({success: true, commands: [{command: "research", description: ""}]})).toBeUndefined();
+    });
+
+    it("names the node that failed and adds a hint for a closed app", () => {
+        expect(commandFailureText("research", {code: "node_failed", error: "Timed out.", node: "LLM Process"})).toBe("/research failed at **LLM Process**: Timed out.");
+        expect(commandFailureText("research", {code: "app_not_open", error: "Closed."})).toBe("/research failed: Closed. Open Agentic Signal, then try again.");
+    });
+
+    it("takes null, nothing and blank text for no result, and shows JSON results as a JSON block", () => {
+        expect([null, undefined, "  "].every(isEmptyCommandResult)).toBe(true);
+        expect(isEmptyCommandResult("ok")).toBe(false);
+        expect(formatCommandResult({a: 1})).toBe("```json\n{\n  \"a\": 1\n}\n```");
+    });
+
+    it("cuts a result to half the context window, three characters a token, and says so", () => {
+        const message = commandResultsMessage("research", "batteries", "x".repeat(100), 20);
+
+        expect(message.startsWith("Results of /research for \"batteries\", from the Agentic Signal workflow you ran:")).toBe(true);
+        expect(message).toContain(`${"x".repeat(30)}\n\n[… cut to fit the model's context window]`);
+        expect(message).not.toContain("x".repeat(31));
+    });
+});
+
+describe("command suggestions", () => {
+    const commands = [{command: "medical-analysis", description: "Reads medical images and lab reports."}];
+
+    it("tell the model the commands, and to pass files with @attached-files only to a command that reads them", () => {
+        const prompt = chatCommandsPrompt(commands);
+
+        expect(prompt).toContain("- /medical-analysis: Reads medical images and lab reports.");
+        expect(prompt).toContain("write @attached-files in its input where you refer to them");
+        expect(prompt).toContain("Never write it for any other command.");
+        expect(prompt).toContain("```command\n/medical-analysis <the complete request, worded from the conversation>\n```");
+    });
+
+    it("are one /command line in a command block, naming a command on offer", () => {
+        expect(parseCommandSuggestion("/medical-analysis what does @attached-files show?\n", "command", ["medical-analysis"]))
+            .toEqual({command: "medical-analysis", text: "what does @attached-files show?", message: "/medical-analysis what does @attached-files show?"});
+        expect(parseCommandSuggestion("/research x", "command", ["medical-analysis"])).toBeNull();
+        expect(parseCommandSuggestion("/medical-analysis x", "bash", ["medical-analysis"])).toBeNull();
+        expect(parseCommandSuggestion("/medical-analysis x\n/medical-analysis y", "command", ["medical-analysis"])).toBeNull();
+    });
+});

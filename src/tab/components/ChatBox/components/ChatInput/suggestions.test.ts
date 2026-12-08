@@ -1,0 +1,24 @@
+/************************************************************************
+ *    Copyright (C) 2026 Code Forge Temple                              *
+ *    This file is part of scribe-pal project                           *
+ *    Licensed under the GNU General Public License v3.0.               *
+ *    See the LICENSE file in the project root for more information.    *
+ ************************************************************************/
+
+import {describe, expect, it} from "vitest";
+import {matchingSuggestions} from "./suggestions";
+
+const OPTIONS = [{value: "@captured-text"}, {value: "@captured-image"}, {value: "@attached-files"}];
+
+describe("the @ and / menus", () => {
+    it("list the items starting with what was typed first, in any case", () => {
+        expect(matchingSuggestions(OPTIONS, "@CAP").map(({value}) => value)).toEqual(["@captured-text", "@captured-image"]);
+        expect(matchingSuggestions(OPTIONS, "@").map(({value}) => value)).toEqual(["@captured-text", "@captured-image", "@attached-files"]);
+    });
+
+    it("add those containing it, from two letters after the @ on", () => {
+        expect(matchingSuggestions(OPTIONS, "@im").map(({value}) => value)).toEqual(["@captured-image"]);
+        expect(matchingSuggestions(OPTIONS, "@i").map(({value}) => value)).toEqual([]);
+        expect(matchingSuggestions(OPTIONS, "@file").map(({value}) => value)).toEqual(["@attached-files"]);
+    });
+});
