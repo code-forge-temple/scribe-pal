@@ -1,3 +1,4 @@
+import {TabData} from "../utils/storageHelper";
 import {MessageData} from "../utils/types";
 import {PRIVILEGED_API} from "./constants";
 
@@ -11,7 +12,7 @@ export type BrowserStorageLocalGet = {
 export type BrowserStorageLocalGetResponse = {
     type: `${typeof PRIVILEGED_API.BROWSER_STORAGE_LOCAL_GET}.response`;
     key: string | string[];
-    response: any;
+    response: string;
 }
 
 export const isBrowserStorageLocalGetResponse = (data: unknown): data is BrowserStorageLocalGetResponse => {
@@ -20,7 +21,7 @@ export const isBrowserStorageLocalGetResponse = (data: unknown): data is Browser
 
 export type BrowserStorageLocalSet = {
     type: typeof PRIVILEGED_API.BROWSER_STORAGE_LOCAL_SET;
-    payload: any;
+    payload: Record<string, unknown>;
 }
 
 export type BrowserStorageLocalSetResponse = {
@@ -40,7 +41,7 @@ export type GetTabStorage = {
 
 export type GetTabStorageResponse = {
     type: `${typeof PRIVILEGED_API.GET_TAB_STORAGE}.response`;
-    response: any;
+    response: string;
 }
 
 export const isGetTabStorageResponse = (data: unknown): data is GetTabStorageResponse => {
@@ -51,7 +52,7 @@ export type SetTabStorage = {
     type: typeof PRIVILEGED_API.SET_TAB_STORAGE;
     payload: {
         tabId: number;
-        tabContents: any;
+        tabContents: TabData | undefined;
     };
 }
 
@@ -74,7 +75,7 @@ export type BrowserStorageOnChanged = {
 export type BrowserStorageOnChangedResponse = {
     type: `${typeof PRIVILEGED_API.BROWSER_STORAGE_ON_CHANGED}.response`;
     subscriptionId: string;
-    response: any;
+    response: string;
 }
 
 export const isBrowserStorageOnChangedResponse = (data: unknown): data is BrowserStorageOnChangedResponse => {
@@ -88,14 +89,14 @@ export type BrowserStorageOnChangedUnsubscribe = {
 
 export type BrowserRuntimeSendMessage = {
     type: typeof PRIVILEGED_API.BROWSER_RUNTIME_SEND_MESSAGE;
-    payload: any;
+    payload: unknown;
     requestId: string;
 }
 
 export type BrowserRuntimeSendMessageResponse = {
     type: `${typeof PRIVILEGED_API.BROWSER_RUNTIME_SEND_MESSAGE}.response`;
     requestId: string;
-    response: any;
+    response: string;
 }
 
 export const isBrowserRuntimeSendMessageResponse = (data: unknown): data is BrowserRuntimeSendMessageResponse => {
@@ -104,7 +105,7 @@ export const isBrowserRuntimeSendMessageResponse = (data: unknown): data is Brow
 
 export type BrowserRuntimeConnect<T extends keyof MessageData> = {
     type: typeof PRIVILEGED_API.BROWSER_RUNTIME_CONNECT;
-    payload: any;
+    payload: MessageData[T];
     name: T;
     portId: string;
 }
@@ -112,7 +113,7 @@ export type BrowserRuntimeConnect<T extends keyof MessageData> = {
 export type BrowserRuntimeConnectResponse = {
     type: `${typeof PRIVILEGED_API.BROWSER_RUNTIME_CONNECT}.response`;
     portId: string;
-    response: any;
+    response: string;
 }
 
 export const isBrowserRuntimeConnectResponse = (data: unknown): data is BrowserRuntimeConnectResponse => {

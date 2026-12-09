@@ -19,14 +19,14 @@ type StorageChangeListener = (changes: StorageChanges, areaName: string) => void
 const storageChangeSubscriptions = new Map<string, StorageChangeListener>();
 
 
-const privilegedApiRequestsHandler = <T extends keyof MessageData>(event: MessageEvent<EventData<T>>) => {
-    const {type} = event.data;
+const privilegedApiRequestsHandler = <T extends keyof MessageData>(data: EventData<T>) => {
+    const {type} = data;
 
     switch (type) {
         case PRIVILEGED_API.BROWSER_STORAGE_LOCAL_GET: {
-            const {key} = event.data.payload;
+            const {key} = data.payload;
 
-            browser.storage.local.get(key, (response: any) => {
+            browser.storage.local.get(key, (response: Record<string, unknown>) => {
                 windowPostEncryptedMessage({
                     response,
                     type: `${PRIVILEGED_API.BROWSER_STORAGE_LOCAL_GET}.response`,
@@ -36,7 +36,7 @@ const privilegedApiRequestsHandler = <T extends keyof MessageData>(event: Messag
             break;
         }
         case PRIVILEGED_API.BROWSER_STORAGE_LOCAL_SET: {
-            const {payload} = event.data;
+            const {payload} = data;
 
             browser.storage.local.set(payload, () => {
                 window.postMessage(
@@ -47,7 +47,7 @@ const privilegedApiRequestsHandler = <T extends keyof MessageData>(event: Messag
             break;
         }
         case PRIVILEGED_API.BROWSER_STORAGE_ON_CHANGED: {
-            const {payload: {key}, subscriptionId} = event.data;
+            const {payload: {key}, subscriptionId} = data;
             const keys = Array.isArray(key) ? key : [key];
 
             const listener: StorageChangeListener = (changes, areaName) => {
@@ -72,7 +72,7 @@ const privilegedApiRequestsHandler = <T extends keyof MessageData>(event: Messag
             break;
         }
         case PRIVILEGED_API.BROWSER_STORAGE_ON_CHANGED_UNSUBSCRIBE: {
-            const {subscriptionId} = event.data;
+            const {subscriptionId} = data;
             const listener = storageChangeSubscriptions.get(subscriptionId);
 
             if (listener) {
@@ -80,12 +80,13 @@ const privilegedApiRequestsHandler = <T extends keyof MessageData>(event: Messag
 
                 storageChangeSubscriptions.delete(subscriptionId);
             }
+
             break;
         }
         case PRIVILEGED_API.GET_TAB_STORAGE: {
-            const {tabId} = event.data.payload;
+            const {tabId} = data.payload;
 
-            getTabStorage(tabId).then((response) => {
+            void getTabStorage(tabId).then((response) => {
                 windowPostEncryptedMessage({
                     response,
                     type: `${PRIVILEGED_API.GET_TAB_STORAGE}.response`,
@@ -94,9 +95,9 @@ const privilegedApiRequestsHandler = <T extends keyof MessageData>(event: Messag
             break;
         }
         case PRIVILEGED_API.SET_TAB_STORAGE: {
-            const {tabId, tabContents} = event.data.payload;
+            const {tabId, tabContents} = data.payload;
 
-            setTabStorage(tabId, tabContents).then(() => {
+            void setTabStorage(tabId, tabContents).then(() => {
                 window.postMessage(
                     {type: `${PRIVILEGED_API.SET_TAB_STORAGE}.response`},
                     "*"
@@ -105,9 +106,9 @@ const privilegedApiRequestsHandler = <T extends keyof MessageData>(event: Messag
             break;
         }
         case PRIVILEGED_API.BROWSER_RUNTIME_SEND_MESSAGE: {
-            const {payload, requestId} = event.data;
+            const {payload, requestId} = data;
 
-            browser.runtime.sendMessage(payload, (response: any) => {
+            browser.runtime.sendMessage(payload, (response: unknown) => {
                 windowPostEncryptedMessage({
                     response,
                     type: `${PRIVILEGED_API.BROWSER_RUNTIME_SEND_MESSAGE}.response`,
@@ -117,7 +118,7 @@ const privilegedApiRequestsHandler = <T extends keyof MessageData>(event: Messag
             break;
         }
         case PRIVILEGED_API.BROWSER_RUNTIME_CONNECT: {
-            const {name, payload, portId} = event.data;
+            const {name, payload, portId} = data;
 
             runtimeConnect({
                 name,
@@ -147,7 +148,7 @@ const privilegedApiRequestsHandler = <T extends keyof MessageData>(event: Messag
     }
 }
 
-const processPrivilegedApiRequests = (event: MessageEvent) => {
+const processPrivilegedApiRequests = (event: MessageEvent<unknown>) => {
     if (
         event.source !== window ||
         !event.data ||
@@ -157,9 +158,10 @@ const processPrivilegedApiRequests = (event: MessageEvent) => {
         return;
     }
 
-    const {type} = event.data;
+    // As posted: a payload, where there is one, is still encrypted.
+    const request = event.data as {type: unknown; payload?: string};
 
-    switch (type) {
+    switch (request.type) {
         case PRIVILEGED_API.BROWSER_STORAGE_LOCAL_GET:
         case PRIVILEGED_API.BROWSER_STORAGE_LOCAL_SET:
         case PRIVILEGED_API.BROWSER_STORAGE_ON_CHANGED:
@@ -168,20 +170,14 @@ const processPrivilegedApiRequests = (event: MessageEvent) => {
         case PRIVILEGED_API.SET_TAB_STORAGE:
         case PRIVILEGED_API.BROWSER_RUNTIME_SEND_MESSAGE:
         case PRIVILEGED_API.BROWSER_RUNTIME_CONNECT:{
-            const {payload: encryptedPayload} = event.data;
+            const {payload: encryptedPayload} = request;
 
             if(encryptedPayload) {
-                decrypt(encryptedPayload).then((payload) => {
-                    privilegedApiRequestsHandler({
-                        ...event,
-                        data: {
-                            ...event.data,
-                            payload
-                        }
-                    });
+                void decrypt(encryptedPayload).then((payload) => {
+                    privilegedApiRequestsHandler({...request, payload} as EventData<keyof MessageData>);
                 });
             } else {
-                privilegedApiRequestsHandler(event);
+                privilegedApiRequestsHandler(request as EventData<keyof MessageData>);
             }
 
             break;

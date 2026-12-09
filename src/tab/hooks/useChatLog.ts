@@ -24,6 +24,7 @@ export type NewChatLogParams = {
     sentAt?: number;
     attachments?: AttachedFile[];
 };
+
 export type ExistingChatLogParams = {
     text: string;
     messageId: string;
@@ -32,6 +33,7 @@ export type ExistingChatLogParams = {
     commandRun?: CommandRun;
     commandResults?: CommandResults;
 };
+
 export type UpdateChatLogParams = NewChatLogParams | ExistingChatLogParams;
 
 const isExistingChatLogParams = (params: UpdateChatLogParams): params is ExistingChatLogParams => 'messageId' in params;
@@ -41,9 +43,9 @@ export const useChatLog = ({tabId, chatBoxId}: ChatBoxIds) => {
     const [isLoaded, setIsLoaded] = useState(false);
 
     useEffect(() => {
-        (async () => {
+        void (async () => {
             const currentTab = await polyfillGetTabStorage(tabId);
-            const storedLog = currentTab.chatBoxes?.[chatBoxId]?.[CHAT_LOG_STORAGE_KEY];
+            const storedLog = currentTab.chatBoxes?.[chatBoxId]?.[CHAT_LOG_STORAGE_KEY] as ChatMessage[] | undefined;
 
             if (storedLog !== undefined) {
                 setChatLogState(storedLog);
@@ -54,7 +56,7 @@ export const useChatLog = ({tabId, chatBoxId}: ChatBoxIds) => {
     }, [tabId, chatBoxId]);
 
     const persistChatLog = useCallback((log: ChatMessage[]) => {
-        updateChatBoxStorage({tabId, chatBoxId}, (chatBoxStorage) => {
+        void updateChatBoxStorage({tabId, chatBoxId}, (chatBoxStorage) => {
             chatBoxStorage[CHAT_LOG_STORAGE_KEY] = log;
         });
     }, [tabId, chatBoxId]);

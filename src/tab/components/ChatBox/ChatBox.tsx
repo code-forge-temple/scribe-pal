@@ -104,12 +104,12 @@ const toConversation = (messages: Omit<ChatMessage, "id">[]): Message[] => messa
     ]);
 
 const askAgenticSignal = (payload: CommandMessageData[keyof CommandMessageData]): Promise<CommandJobResponse> =>
-    polyfillRuntimeSendMessage(payload)
-        .then((response?: CommandJobResponse) => response ?? NO_ANSWER)
+    polyfillRuntimeSendMessage<CommandJobResponse | undefined>(payload)
+        .then((response) => response ?? NO_ANSWER)
         .catch(() => NO_ANSWER);
 
 const cancelJob = (job: string) => {
-    polyfillRuntimeSendMessage({type: MESSAGE_TYPES.CANCEL_COMMAND, job});
+    void polyfillRuntimeSendMessage({type: MESSAGE_TYPES.CANCEL_COMMAND, job});
 };
 
 type ChatBoxProps = ChatBoxIds & {
@@ -178,7 +178,7 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
     const updateTheme = useTheme(boxRef);
 
     const fetchModels = useCallback(() => {
-        polyfillRuntimeSendMessage({type: MESSAGE_TYPES.FETCH_MODELS}).then((response?: FetchModelsResponse) => {
+        void polyfillRuntimeSendMessage<FetchModelsResponse | undefined>({type: MESSAGE_TYPES.FETCH_MODELS}).then((response) => {
             if (response?.success) {
                 setModels(response.models);
             } else {
@@ -196,7 +196,7 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
     }, [setModels, setChatLog]);
 
     const fetchCommands = useCallback(async () => {
-        const response: FetchCommandsResponse | undefined = await polyfillRuntimeSendMessage({type: MESSAGE_TYPES.FETCH_COMMANDS})
+        const response = await polyfillRuntimeSendMessage<FetchCommandsResponse | undefined>({type: MESSAGE_TYPES.FETCH_COMMANDS})
             .catch(() => undefined);
 
         setCommands(response?.success ? response.commands : []);
@@ -213,7 +213,7 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
 
     const pollForNewModel = useCallback((targetModel: string) => {
         const intervalId = setInterval(() => {
-            polyfillRuntimeSendMessage({type: MESSAGE_TYPES.FETCH_MODELS}).then((response?: FetchModelsResponse) => {
+            void polyfillRuntimeSendMessage<FetchModelsResponse | undefined>({type: MESSAGE_TYPES.FETCH_MODELS}).then((response) => {
                 if (response?.success) {
                     setModels(response.models);
 
@@ -227,7 +227,7 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
 
     useEffect(() => {
         fetchModels();
-        fetchCommands();
+        void fetchCommands();
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
@@ -236,7 +236,7 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
 
     useEffect(() => {
         if (startsWithCommand) {
-            fetchCommands();
+            void fetchCommands();
         }
     }, [startsWithCommand, fetchCommands]);
 
@@ -255,9 +255,9 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
             if (message.type === MESSAGE_TYPES.ACTION_OLLAMA_HOST_UPDATED) {
                 fetchModels();
             } else if (message.type === MESSAGE_TYPES.ACTION_AGENTIC_SIGNAL_UPDATED) {
-                fetchCommands();
+                void fetchCommands();
             } else if (message.type === MESSAGE_TYPES.ACTION_UPDATE_THEME) {
-                updateTheme();
+                void updateTheme();
             }
         };
 
@@ -270,7 +270,7 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
     }, [updateTheme]);
 
     useEffect(() => {
-        const listener = (event: MessageEvent) => {
+        const listener = (event: MessageEvent<{type?: string; visible: boolean}>) => {
             const {type, visible} = event.data;
 
             if (type === MESSAGE_TYPES.TOGGLE_CHAT_VISIBILITY) {
@@ -428,7 +428,7 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
             }
 
             active.timer = setTimeout(() => {
-                askAgenticSignal({type: MESSAGE_TYPES.CHECK_COMMAND, job: response.job})
+                void askAgenticSignal({type: MESSAGE_TYPES.CHECK_COMMAND, job: response.job})
                     .then((checked) => followCommandRun(messageId, run, checked));
             }, response.retryAfter * 1000);
 
@@ -544,7 +544,7 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
         setIsLLMResponding(true);
 
         if (userMessage.command) {
-            startCommandRun(userMessage.command, parseCommandMessage(userMessage.text)?.text ?? "", clearInput);
+            void startCommandRun(userMessage.command, parseCommandMessage(userMessage.text)?.text ?? "", clearInput);
 
             return;
         }
@@ -616,7 +616,7 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
         }, {clearInput: fromInput});
     };
 
-    const handleSend = () => send(message, true);
+    const handleSend = () => { void send(message, true); };
 
     // Its @attached-files passes on the files the conversation is about, whatever is attached now.
     const handleRunSuggestion = (suggestion: string) => {
@@ -630,7 +630,7 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
             return;
         }
 
-        send(suggestion, false, files);
+        void send(suggestion, false, files);
     };
 
     const handleSkipSuggestion = (messageId: string) => {
@@ -663,6 +663,7 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
             .map((msg) => {
                 const sender = msg.sender === ROLE.USER ? "You" : EXTENSION_NAME;
                 const content = msg.text.replace(`${EXTENSION_NAME}: `, "");
+
                 return `**${sender}:**\n${content}`;
             })
             .join("\n\n---\n\n");
@@ -681,7 +682,7 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
 
         releaseAllFiles();
 
-        (async () => {
+        void (async () => {
             const tabStorage = await polyfillGetTabStorage(tabId);
 
             if (tabStorage.chatBoxes?.[chatBoxId]) {
@@ -699,9 +700,9 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
             return;
         }
 
-        polyfillRuntimeSendMessage({type: MESSAGE_TYPES.DELETE_MODEL, model: modelName}).then((response?: DeleteModelResponse) => {
+        void polyfillRuntimeSendMessage<DeleteModelResponse | undefined>({type: MESSAGE_TYPES.DELETE_MODEL, model: modelName}).then((response) => {
             if (response?.success) {
-                setLlmSettingsMap((current) => withoutModelSettings(current, modelName));
+                void setLlmSettingsMap((current) => withoutModelSettings(current, modelName));
                 setSelectedModel("");
                 fetchModels();
             } else {
@@ -720,7 +721,7 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
 
         // Ollama's abort stops every stream of the extension, other chat boxes' too: only for the reply in progress.
         if (isPendingReply && !cancelledRun) {
-            polyfillRuntimeSendMessage({type: MESSAGE_TYPES.ABORT_AI_RESPONSE});
+            void polyfillRuntimeSendMessage({type: MESSAGE_TYPES.ABORT_AI_RESPONSE});
         }
 
         if (isPendingReply || cancelledRun) {
@@ -754,7 +755,7 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
 
         if (!files.length) return;
 
-        attach(files);
+        void attach(files);
 
         if (fileInputRef.current) {
             fileInputRef.current.value = "";
@@ -800,7 +801,8 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
                         onCopyMessage={(msgId: string) => {
                             const foundMessage = chatLog.find((msg) => msg.id === msgId);
                             const message = (foundMessage?.text ?? '').replace(`${EXTENSION_NAME}: `, "");
-                            navigator.clipboard.writeText(message);
+
+                            void navigator.clipboard.writeText(message);
                         }}
                         onResendMessage={handleResendMessage}
                         onShareMessageHistory={handleShareMessageHistory}

@@ -11,7 +11,11 @@ import {openScribePal} from "./support/suite";
 
 const suite = openScribePal({viewport: {width: 1400, height: 900}, chatBox: {
     chatBoxPosition: {left: "20px", top: "20px"},
-    chatBoxChatLog: [{id: "m1", sender: "ScribePal", text: "ScribePal: Here:\n\n```javascript\nconst answer = 42; // the answer\nfunction ask (q) { return answer; }\n```"}],
+    chatBoxChatLog: [{
+        id: "m1",
+        sender: "ScribePal",
+        text: "ScribePal: Run `ask()` here:\n\n```javascript\nconst answer = 42; // the answer\nfunction ask (q) { return answer; }\n```",
+    }],
 }});
 
 test("a reply's code block is highlighted in the one-dark style", async () => {
@@ -21,4 +25,10 @@ test("a reply's code block is highlighted in the one-dark style", async () => {
 
     expect(coloured.length).toBeGreaterThanOrEqual(5);
     expect(attr(pre, "style")).toMatch(/background: rgb\(40, 44, 52\)|#282c34/i);
+});
+
+test("inline code carries no attribute from the Markdown tree", async () => {
+    const inline = await suite.app.withText(byTag("code"), "ask()");
+
+    expect(inline.attributes ?? []).not.toContain("node");
 });

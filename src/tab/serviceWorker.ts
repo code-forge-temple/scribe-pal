@@ -19,6 +19,7 @@ import {
     isStartCommandMessageData,
     isStoreAttachedFileMessageData
 } from "./utils/types";
+import type {ExtensionNamespace} from "./utils/types";
 import {AgenticSignalService} from "./services/agenticSignalService";
 import {CommandJobResponse} from "./services/agenticSignalService/types";
 import {
@@ -41,22 +42,22 @@ type MessageRequest = {
 
 browser.runtime.onMessage.addListener((
     request: MessageRequest,
-    sender: any,
-    responseCallback: (response?: any) => void
+    sender: chrome.runtime.MessageSender,
+    responseCallback: (response?: unknown) => void
 ) => {
     switch (request.type) {
         case MESSAGE_TYPES.ACTION_SHOW_CHAT:
-            actionShowChat();
+            void actionShowChat();
 
             break;
 
         case MESSAGE_TYPES.ACTION_OLLAMA_HOST_UPDATED:
-            (async () => {
+            void (async () => {
                 const [{id: tabId}] = await browser.tabs.query({currentWindow: true, active: true});
 
                 OllamaService.reloadInstance();
 
-                browser.tabs.sendMessage(tabId, {type: MESSAGE_TYPES.ACTION_OLLAMA_HOST_UPDATED});
+                if (tabId !== undefined) void browser.tabs.sendMessage(tabId, {type: MESSAGE_TYPES.ACTION_OLLAMA_HOST_UPDATED});
             })();
 
             break;
@@ -64,16 +65,16 @@ browser.runtime.onMessage.addListener((
         case MESSAGE_TYPES.ACTION_UPDATE_THEME:
         case MESSAGE_TYPES.ACTION_DEFAULT_LLM_UPDATED:
         case MESSAGE_TYPES.ACTION_AGENTIC_SIGNAL_UPDATED:
-            (async () => {
+            void (async () => {
                 const [{id: tabId}] = await browser.tabs.query({currentWindow: true, active: true});
 
-                browser.tabs.sendMessage(tabId, {type: request.type});
+                if (tabId !== undefined) void browser.tabs.sendMessage(tabId, {type: request.type});
             })();
 
             break;
 
         case MESSAGE_TYPES.FETCH_MODELS:
-            OllamaService.getInstance()
+            void OllamaService.getInstance()
                 .fetchModels()
                 .then(responseCallback);
 
@@ -81,7 +82,7 @@ browser.runtime.onMessage.addListener((
 
         case MESSAGE_TYPES.DELETE_MODEL:
             if (request.model) {
-                OllamaService.getInstance()
+                void OllamaService.getInstance()
                     .deleteModel(request.model)
                     .then(responseCallback);
             } else {
@@ -92,7 +93,7 @@ browser.runtime.onMessage.addListener((
 
         case MESSAGE_TYPES.FETCH_MODEL_CONTEXT_LENGTH:
             if (request.model) {
-                OllamaService.getInstance()
+                void OllamaService.getInstance()
                     .fetchModelContextLength(request.model)
                     .then(responseCallback);
             } else {
@@ -102,14 +103,14 @@ browser.runtime.onMessage.addListener((
             return true;
 
         case MESSAGE_TYPES.ABORT_AI_RESPONSE:
-            OllamaService.getInstance()
+            void OllamaService.getInstance()
                 .abortAIResponse()
                 .then(responseCallback);
 
             return true;
 
         case MESSAGE_TYPES.FETCH_COMMANDS:
-            AgenticSignalService.getInstance()
+            void AgenticSignalService.getInstance()
                 .fetchCommands()
                 .then(responseCallback);
 
@@ -117,7 +118,7 @@ browser.runtime.onMessage.addListener((
 
         case MESSAGE_TYPES.START_COMMAND:
             if (isStartCommandMessageData(request)) {
-                commandBodyWithFiles(request.body)
+                void commandBodyWithFiles(request.body)
                     .then((body): Promise<CommandJobResponse> | CommandJobResponse => ("missing" in body
                         ? {success: false, code: "file_missing", error: `${body.missing} is no longer stored. Attach it again, then re-send.`}
                         : AgenticSignalService.getInstance().startCommand(request.command, body)))
@@ -131,7 +132,7 @@ browser.runtime.onMessage.addListener((
 
         case MESSAGE_TYPES.CHECK_COMMAND:
             if (isJobMessageData(request)) {
-                AgenticSignalService.getInstance()
+                void AgenticSignalService.getInstance()
                     .checkCommand(request.job)
                     .then(responseCallback);
             } else {
@@ -142,7 +143,7 @@ browser.runtime.onMessage.addListener((
 
         case MESSAGE_TYPES.CANCEL_COMMAND:
             if (isJobMessageData(request)) {
-                AgenticSignalService.getInstance()
+                void AgenticSignalService.getInstance()
                     .cancelCommand(request.job)
                     .then(responseCallback);
             } else {
@@ -153,7 +154,7 @@ browser.runtime.onMessage.addListener((
 
         case MESSAGE_TYPES.STORE_ATTACHED_FILE:
             if (isStoreAttachedFileMessageData(request)) {
-                storeAttachedFile(request.base64).then(responseCallback);
+                void storeAttachedFile(request.base64).then(responseCallback);
             } else {
                 responseCallback({success: false, error: "No file provided"});
             }
@@ -162,7 +163,7 @@ browser.runtime.onMessage.addListener((
 
         case MESSAGE_TYPES.READ_ATTACHED_FILE:
             if (isReadAttachedFileMessageData(request)) {
-                readAttachedFileResponse(request.id).then(responseCallback);
+                void readAttachedFileResponse(request.id).then(responseCallback);
             } else {
                 responseCallback({success: false, error: "No file id provided"});
             }
@@ -171,7 +172,7 @@ browser.runtime.onMessage.addListener((
 
         case MESSAGE_TYPES.DELETE_ATTACHED_FILES:
             if (isDeleteAttachedFilesMessageData(request)) {
-                deleteAttachedFiles(request.ids).then(() => responseCallback({success: true}));
+                void deleteAttachedFiles(request.ids).then(() => responseCallback({success: true}));
             } else {
                 responseCallback({success: false, error: "No file ids provided"});
             }
@@ -188,7 +189,7 @@ browser.runtime.onMessage.addListener((
                 return true;
             }
 
-            polyfillCaptureVisibleTab(windowId).then((result) => {
+            void polyfillCaptureVisibleTab(windowId).then((result) => {
                 if (result.success) {
                     responseCallback({dataUrl: result.dataUrl});
                 } else {
@@ -215,7 +216,7 @@ browser.runtime.onConnect.addListener((port: any) => {
             if (isFetchAiResponseMessageData(data)) {
                 // Chrome stops the worker 30 s after its last event or extension API call, even mid-fetch, and Ollama
                 // can take longer than that to send its first token (loading a model, reading an image).
-                const keepAlive = setInterval(() => browser.runtime.getPlatformInfo(), KEEP_ALIVE_MS);
+                const keepAlive = setInterval(() => { void browser.runtime.getPlatformInfo(); }, KEEP_ALIVE_MS);
 
                 try {
                     const stream = OllamaService.getInstance().fetchAIResponse(
@@ -263,7 +264,7 @@ browser.webNavigation.onCompleted.addListener(
     ({tabId, frameId}: { tabId: number; frameId: number }) => {
         if (frameId !== 0) return;
 
-        (async () => {
+        void (async () => {
             const tabStorage = await getTabStorage(tabId);
             const chatBoxesIds = Object.keys(tabStorage.chatBoxes);
 
@@ -282,19 +283,19 @@ browser.webNavigation.onCompleted.addListener(
     {url: [{urlMatches: ".*"}]}
 );
 
-browser.tabs.onRemoved.addListener((tabId: any) => {
-    (async () => {
+browser.tabs.onRemoved.addListener((tabId: number) => {
+    void (async () => {
         try {
             await deleteTabAttachedFiles(tabId);
         } finally {
-            setTabStorage(tabId, undefined);
+            await setTabStorage(tabId, undefined);
         }
     })();
 });
 
 browser.commands.onCommand.addListener((command:string) => {
     if (command === "show-chat") {
-        actionShowChat();
+        void actionShowChat();
     }
 });
 
@@ -312,13 +313,13 @@ const isChatShown = async (tabId: number, chatBoxId: string) => {
     const querySelector = await polyfillScriptingExecuteScript({
         target: {tabId},
         func: (extensionName: string, chatBoxId: string) => {
-            const extensionNamespace = (window as any)[extensionName];
+            const extensionNamespace = (window as unknown as Record<string, ExtensionNamespace>)[extensionName];
 
             return extensionNamespace.shownChatBoxes[chatBoxId] || false;
         },
         args: [EXTENSION_NAME, chatBoxId],
     });
-    const chatIsShown:boolean = querySelector[0]?.result;
+    const chatIsShown = querySelector[0]?.result ?? false;
 
     return chatIsShown;
 }
@@ -348,7 +349,7 @@ const showChat = async (tabId: number, chatBoxId: string) => {
         await polyfillScriptingExecuteScript({
             target: {tabId},
             func: (extensionName: string, tabId: number, chatBoxId: string, chatBoxesCount: number) => {
-                const extensionNamespace = (window as any)[extensionName];
+                const extensionNamespace = (window as unknown as Record<string, ExtensionNamespace>)[extensionName];
 
                 extensionNamespace.showChat(tabId, chatBoxId, chatBoxesCount);
 

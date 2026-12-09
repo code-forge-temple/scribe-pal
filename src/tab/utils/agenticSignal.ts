@@ -11,6 +11,7 @@ import {AttachedFile, ChatCommandBody, CommandFile, CommandRun} from "./types";
 import {AgenticSignalCommand, FetchCommandsResponse} from "../services/agenticSignalService/types";
 
 export const AGENTIC_SIGNAL_URL_STORAGE_KEY = "agenticSignalUrl";
+
 export const AGENTIC_SIGNAL_TOKEN_STORAGE_KEY = "agenticSignalToken";
 
 export const TOKEN_NOT_RECOGNIZED = "Add a connection in Agentic Signal's Settings → Workflows → Outside connections, and paste its token into ScribePal's popup.";
@@ -125,12 +126,13 @@ export const isEmptyCommandResult = (result: unknown) => result === null || resu
 
 export const formatCommandResult = (result: unknown): string => typeof result === "string"
     ? result
-    : "```json\n" + JSON.stringify(result, null, 2) + "\n```";
+    : "```json\n" + JSON.stringify(result, null, 4) + "\n```";
 
 export const commandResultsLabel = (command: string) => `Results of /${command}`;
 
 export const commandResultsMessage = (command: string, request: string, result: unknown, contextLimit: number): string => {
-    const raw = typeof result === "string" ? result : JSON.stringify(result, null, 2);
+    // Compact: the cut counts characters, and indentation would take the result's room.
+    const raw = typeof result === "string" ? result : JSON.stringify(result);
     const maxChars = Math.floor(contextLimit * RESULTS_SHARE_OF_CONTEXT * CHARS_PER_TOKEN);
     const cut = raw.length > maxChars;
     const kept = cut ? raw.slice(0, maxChars) : raw;

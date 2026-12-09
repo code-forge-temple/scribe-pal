@@ -76,7 +76,7 @@ export const PromptModal = withShadowStyles(({
         }
 
         if (selectedPromptId) {
-            setPrompts((current) => current.map(p =>
+            void setPrompts((current) => current.map(p =>
                 p.id === selectedPromptId
                     ? {...p, title: newPromptTitle.trim(), content: text}
                     : p
@@ -87,7 +87,8 @@ export const PromptModal = withShadowStyles(({
                 title: newPromptTitle.trim(),
                 content: text,
             };
-            setPrompts((current) => [...current, newPrompt]);
+
+            void setPrompts((current) => [...current, newPrompt]);
             setSelectedPromptId(newPrompt.id);
         }
 
@@ -118,7 +119,7 @@ export const PromptModal = withShadowStyles(({
                                     e.preventDefault();
                                     e.stopPropagation();
 
-                                    setPrompts((current) => current.filter(pr => pr.id !== p.id));
+                                    void setPrompts((current) => current.filter(pr => pr.id !== p.id));
 
                                     if (selectedPromptId === p.id) {
                                         setSelectedPromptId("");

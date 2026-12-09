@@ -36,7 +36,7 @@ export const storeAttachedFile = async (base64: string): Promise<StoreAttachedFi
 };
 
 export const readAttachedFile = async (id: string): Promise<string | undefined> => {
-    const stored = (await browser.storage.local.get(keyOf(id)))[keyOf(id)];
+    const stored: unknown = (await browser.storage.local.get(keyOf(id)))[keyOf(id)];
 
     return typeof stored === "string" ? stored : undefined;
 };
@@ -60,7 +60,7 @@ const attachedFileIdsOf = (chatBoxStorage: Record<string, unknown> | undefined):
     const log = chatBoxStorage?.[CHAT_LOG_STORAGE_KEY];
     const sent = Array.isArray(log) ? (log as ChatMessage[]).flatMap((msg) => msg.attachments ?? []) : [];
 
-    return [...(Array.isArray(pending) ? pending : []), ...sent].filter(isAttachedFile).map(({id}) => id);
+    return [...(Array.isArray(pending) ? pending as unknown[] : []), ...sent].filter(isAttachedFile).map(({id}) => id);
 };
 
 export const deleteTabAttachedFiles = async (tabId: number): Promise<void> => {

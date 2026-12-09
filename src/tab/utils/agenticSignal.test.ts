@@ -85,7 +85,7 @@ describe("what the chat says about commands", () => {
     it("takes null, nothing and blank text for no result, and shows JSON results as a JSON block", () => {
         expect([null, undefined, "  "].every(isEmptyCommandResult)).toBe(true);
         expect(isEmptyCommandResult("ok")).toBe(false);
-        expect(formatCommandResult({a: 1})).toBe("```json\n{\n  \"a\": 1\n}\n```");
+        expect(formatCommandResult({a: 1})).toBe("```json\n{\n    \"a\": 1\n}\n```");
     });
 
     it("cuts a result to half the context window, three characters a token, and says so", () => {
@@ -94,6 +94,10 @@ describe("what the chat says about commands", () => {
         expect(message.startsWith("Results of /research for \"batteries\", from the Agentic Signal workflow you ran:")).toBe(true);
         expect(message).toContain(`${"x".repeat(30)}\n\n[… cut to fit the model's context window]`);
         expect(message).not.toContain("x".repeat(31));
+    });
+
+    it("gives the model a JSON result compact, so indentation doesn't take the result's room", () => {
+        expect(commandResultsMessage("drug", "", {name: "aspirin", ids: [1, 2]}, 8192)).toContain("```json\n{\"name\":\"aspirin\",\"ids\":[1,2]}\n```");
     });
 });
 

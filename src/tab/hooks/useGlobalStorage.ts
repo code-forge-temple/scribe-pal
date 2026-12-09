@@ -35,7 +35,7 @@ export function useGlobalStorage<T> (
         polyfillStorageLocalGet(key)
             .then((result) => {
                 if (active && result?.[key] !== undefined) {
-                    setValue(result[key]);
+                    setValue(result[key] as T);
                 }
             })
             .catch(() => { /* extension context gone / storage unavailable — keep the default */ });
@@ -45,7 +45,7 @@ export function useGlobalStorage<T> (
         try {
             unsubscribe = polyfillStorageOnChanged(key, (changes) => {
                 if (changes[key]) {
-                    setValue(changes[key].newValue ?? defaultValue);
+                    setValue((changes[key].newValue as T | undefined) ?? defaultValue);
                 }
             });
         } catch { /* storage.onChanged unavailable — no live sync, load-on-mount still applies */ }

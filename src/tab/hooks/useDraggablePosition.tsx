@@ -37,9 +37,11 @@ export function useDraggablePosition (
 
     const handleDrag = (boxRef: React.RefObject<HTMLDivElement | null>, SNAP_DISTANCE: number = 20) => {
         const box = boxRef.current;
+
         if (!box) return () => { };
 
         const header = box.querySelector(".chat-box-header");
+
         if (!header) return () => { };
 
         const handleMouseDown = (e: MouseEvent) => {

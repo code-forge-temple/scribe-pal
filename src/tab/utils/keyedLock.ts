@@ -21,7 +21,7 @@ export function withKeyedLock<T> (key: string, task: () => Promise<T>): Promise<
 
     queues.set(key, tail);
 
-    tail.then(() => {
+    void tail.then(() => {
         if (queues.get(key) === tail) {
             queues.delete(key);
         }

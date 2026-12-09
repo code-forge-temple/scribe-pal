@@ -34,7 +34,7 @@ const useStoredContent = (file: AttachedFile | null): StoredContent | null => {
 
         let isCurrent = true;
 
-        readStoredFile(file.id).then((read) => {
+        void readStoredFile(file.id).then((read) => {
             if (isCurrent) setContent({id: file.id, ...read});
         });
 

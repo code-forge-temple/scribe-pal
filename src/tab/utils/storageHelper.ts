@@ -10,14 +10,12 @@ import {browser} from "../../common/browser";
 export type TabsStorage = {
     [tabId: number]: {
         chatBoxes: {
-            [chatBoxId: string]: {
-                [key: string]: any;
-            } | undefined;
+            [chatBoxId: string]: Record<string, unknown> | undefined;
         };
     };
 } | undefined;
 
-type TabData = NonNullable<TabsStorage>[number];
+export type TabData = NonNullable<TabsStorage>[number];
 
 export async function getTabStorage (tabId: number): Promise<TabData> {
     const result = await browser.storage.local.get("tabs");

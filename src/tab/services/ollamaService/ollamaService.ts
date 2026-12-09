@@ -43,9 +43,9 @@ export class OllamaService {
 
     getOllama = async (): Promise<Ollama> => {
         if (!this.#ollama) {
-            const {ollamaHost: host} = await browser.storage.local.get("ollamaHost");
+            const {ollamaHost}: Record<string, unknown> = await browser.storage.local.get("ollamaHost");
 
-            this.#ollama = new Ollama({host});
+            this.#ollama = new Ollama({host: ollamaHost as string | undefined});
         }
 
         return this.#ollama;
@@ -183,6 +183,7 @@ export class OllamaService {
     async deleteModel (model: string): Promise<DeleteModelResponse> {
         try {
             const ollama = await this.getOllama();
+
             await ollama.delete({model});
 
             return {
@@ -217,7 +218,7 @@ export class OllamaService {
             const {model_info: modelInfo} = await ollama.show({model});
             // `model_info` is typed as a Map but arrives as a plain object (it comes straight
             // from `response.json()`), so it has to be indexed rather than `.get()`.
-            const info = modelInfo as unknown as Record<string, any>;
+            const info = modelInfo as unknown as Record<string, unknown>;
             const architecture = info?.["general.architecture"];
             // The key is namespaced by architecture, e.g. "llama.context_length". Fall back to
             // scanning for the suffix when the model doesn't declare its architecture.
@@ -243,6 +244,7 @@ export class OllamaService {
     abortAIResponse = async (): Promise<{success: true} | ErrorResponse> => {
         try {
             const ollama = await this.getOllama();
+
             ollama.abort();
 
             return {

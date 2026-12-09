@@ -27,6 +27,7 @@ export function useKeepInViewport ({ref, position, setPosition, isVisible, trigg
 
             // Bail if the box can't fit — clamping both edges would oscillate.
             if (window.innerWidth < rect.width) return;
+
             if (window.innerHeight < rect.height) return;
 
             let newLeft = parseInt(position.left, 10);
@@ -37,14 +38,17 @@ export function useKeepInViewport ({ref, position, setPosition, isVisible, trigg
                 newLeft = window.innerWidth - rect.width;
                 updated = true;
             }
+
             if (rect.bottom > window.innerHeight) {
                 newTop = window.innerHeight - rect.height;
                 updated = true;
             }
+
             if (rect.left < 0) {
                 newLeft = 0;
                 updated = true;
             }
+
             if (rect.top < 0) {
                 newTop = 0;
                 updated = true;
@@ -52,6 +56,7 @@ export function useKeepInViewport ({ref, position, setPosition, isVisible, trigg
 
             if (updated) {
                 const newPos = {left: `${newLeft}px`, top: `${newTop}px`};
+
                 if (newPos.left !== position.left || newPos.top !== position.top) {
                     setPosition(newPos);
                 }

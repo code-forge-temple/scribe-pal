@@ -23,6 +23,7 @@ export function withShadowStyles<P extends object> (
             sheets.add(styles);
 
             const styleSheet = document.createElement("style");
+
             styleSheet.textContent = styles;
             shadowRoot.appendChild(styleSheet);
         }, [shadowRoot]);

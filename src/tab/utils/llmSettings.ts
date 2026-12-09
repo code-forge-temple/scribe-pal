@@ -12,13 +12,18 @@ export const LLM_SETTINGS_STORAGE_KEY = "llmSettings";
 
 // An assumption, not a reading: Ollama tiers its default by VRAM the client cannot see.
 export const DEFAULT_CONTEXT_WINDOW = 4096;
+
 export const CONTEXT_WINDOW_MIN = 512;
+
 export const CONTEXT_WINDOW_STEP = 512;
+
 // Slider ceiling when ollama.show() couldn't tell us the model's real maximum.
 export const CONTEXT_WINDOW_FALLBACK_MAX = 32768;
 
 export const TEMPERATURE_MIN = 0;
+
 export const TEMPERATURE_MAX = 2;
+
 export const TEMPERATURE_STEP = 0.1;
 
 export const CONTEXT_DEFAULT_TIERS = "under 24 GiB VRAM: 4K, 24-48 GiB: 32K, 48 GiB+: 256K";

@@ -92,6 +92,14 @@ export type ErrorResponse = {
     error: string;
 }
 
+export type ExtensionNamespace = {
+    showChat: (tabId: number, chatBoxId: string, coordsOffset: number) => void;
+    shownChatBoxes: Record<string, boolean>;
+    encryption: {
+        key: CryptoKey;
+    };
+}
+
 export type Message = {
     role: string;
     content: string;
@@ -268,7 +276,7 @@ export type RuntimeConnectParams<T extends keyof MessageData> = {
     onDisconnect?: () => void;
 };
 
-export type StorageChanges = Record<string, {oldValue?: any; newValue?: any}>;
+export type StorageChanges = Record<string, {oldValue?: unknown; newValue?: unknown}>;
 
 export type AttachedFileMessageData = {
     [MESSAGE_TYPES.STORE_ATTACHED_FILE]: {

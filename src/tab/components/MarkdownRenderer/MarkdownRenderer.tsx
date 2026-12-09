@@ -6,7 +6,7 @@
  ************************************************************************/
 
 import React, {useState, useCallback, useMemo, FC, ReactNode, createContext, useContext} from "react";
-import ReactMarkdown from "react-markdown";
+import ReactMarkdown, {ExtraProps} from "react-markdown";
 import remarkGfm from "remark-gfm";
 import SyntaxHighlighter from "react-syntax-highlighter/dist/esm/prism";
 import oneDark from "react-syntax-highlighter/dist/esm/styles/prism/one-dark";
@@ -24,14 +24,19 @@ interface MarkdownRendererProps {
 // Through context, not `components`: a new entry there is a new component type, which remounts every block.
 const CodeBlockRendererContext = createContext<CodeBlockRenderer | undefined>(undefined);
 
-const CodeBlock: FC<any> = React.memo(({inline, className, children, ...props}) => {
+type CodeBlockProps = React.ComponentPropsWithoutRef<"code"> & ExtraProps & {inline?: boolean};
+
+const CodeBlock: FC<CodeBlockProps> = React.memo(({inline, className, children, style, ...props}) => {
+    // react-markdown's syntax-tree node, not a DOM attribute.
+    delete props.node;
+
     const [copied, setCopied] = useState(false);
     const renderCodeBlock = useContext(CodeBlockRendererContext);
     const codeString = useMemo(() => String(children).replace(/\n$/, ""), [children]);
     const match = /language-(\w+)/.exec(className || "");
 
     const handleCopy = useCallback(() => {
-        navigator.clipboard.writeText(codeString).then(() => {
+        void navigator.clipboard.writeText(codeString).then(() => {
             setCopied(true);
             setTimeout(() => setCopied(false), 2000);
         });
@@ -53,7 +58,8 @@ const CodeBlock: FC<any> = React.memo(({inline, className, children, ...props}) 
             </div>
         );
     }
-    return <code className={className} {...props}>{children}</code>;
+
+    return <code className={className} style={style} {...props}>{children}</code>;
 });
 
 const PreBlock: FC<any> = React.memo(({children, ...props}) => <div {...props}>{children}</div>);

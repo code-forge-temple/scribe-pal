@@ -65,17 +65,18 @@ export const LlmSettingsModal = withShadowStyles(({visible, modelName, onClose}:
     // short-circuits before the request, so the re-run terminates.
     useEffect(() => {
         if (!visible || !modelName) return;
+
         if (modelContextMap[modelName] !== undefined) return;
 
         let active = true;
 
-        polyfillRuntimeSendMessage({type: MESSAGE_TYPES.FETCH_MODEL_CONTEXT_LENGTH, model: modelName})
-            .then((response?: FetchModelContextLengthResponse) => {
+        polyfillRuntimeSendMessage<FetchModelContextLengthResponse | undefined>({type: MESSAGE_TYPES.FETCH_MODEL_CONTEXT_LENGTH, model: modelName})
+            .then((response) => {
                 if (!active || !response?.success) return;
 
                 // Only a real "no length" is cached as null; null is never retried, so a failed
                 // lookup must record nothing.
-                setModelContextMap((current) => ({...current, [modelName]: response.contextLength}));
+                void setModelContextMap((current) => ({...current, [modelName]: response.contextLength}));
             })
             .catch(() => { /* host unreachable / context gone — retried next time the dialog opens */ });
 
@@ -96,7 +97,7 @@ export const LlmSettingsModal = withShadowStyles(({visible, modelName, onClose}:
             delete settings.contextWindow;
         }
 
-        setLlmSettingsMap((current) => withModelSettings(current, modelName, settings));
+        void setLlmSettingsMap((current) => withModelSettings(current, modelName, settings));
         onClose();
     };
 

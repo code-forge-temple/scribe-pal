@@ -6,6 +6,7 @@
  ************************************************************************/
 
 import {EXTENSION_NAME} from "../../common/constants";
+import type {ExtensionNamespace} from "./types";
 
 export async function generateKey (): Promise<CryptoKey> {
     return await crypto.subtle.generateKey(
@@ -19,10 +20,12 @@ export async function generateKey (): Promise<CryptoKey> {
 }
 
 async function getKey (): Promise<CryptoKey> {
-    const extensionNamespace = (window as any)[EXTENSION_NAME];
+    const extensionNamespace = (window as unknown as Record<string, ExtensionNamespace | undefined>)[EXTENSION_NAME];
+
     if (!extensionNamespace?.encryption?.key) {
         throw new Error('Encryption key not found in extension namespace');
     }
+
     return extensionNamespace.encryption.key;
 }
 
@@ -72,7 +75,7 @@ export const windowPostEncryptedMessage = (data: Record<string, any>, key: strin
         throw new Error(`Key ${key} not found in data`);
     }
 
-    encrypt(data[key]).then(encryptedValue => {
+    void encrypt(data[key]).then(encryptedValue => {
         window.postMessage(
             {
                 ...data,

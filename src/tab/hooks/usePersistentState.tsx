@@ -20,7 +20,7 @@ export function usePersistentState<T> (
 
     const loadState = useCallback(async () => {
         const currentTab = await polyfillGetTabStorage(tabId);
-        const value = currentTab.chatBoxes[chatBoxId]?.[key];
+        const value = currentTab.chatBoxes[chatBoxId]?.[key] as T | undefined;
 
         if (value !== undefined) {
             setState(value);
@@ -36,11 +36,11 @@ export function usePersistentState<T> (
     }, [tabId, chatBoxId, key, state]);
 
     useEffect(() => {
-        loadState();
+        void loadState();
     }, [loadState]);
 
     useEffect(() => {
-        persistState();
+        void persistState();
     }, [persistState]);
 
     return [state, setState, isLoaded];

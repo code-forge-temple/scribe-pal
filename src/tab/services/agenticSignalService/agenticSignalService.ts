@@ -72,10 +72,9 @@ export class AgenticSignalService {
 
     // Read on every call: the popup can change them at any time.
     getEndpoint = async (): Promise<Endpoint | CommandErrorResponse> => {
-        const {
-            [AGENTIC_SIGNAL_URL_STORAGE_KEY]: base,
-            [AGENTIC_SIGNAL_TOKEN_STORAGE_KEY]: token
-        } = await browser.storage.local.get([AGENTIC_SIGNAL_URL_STORAGE_KEY, AGENTIC_SIGNAL_TOKEN_STORAGE_KEY]);
+        const stored: Record<string, unknown> = await browser.storage.local.get([AGENTIC_SIGNAL_URL_STORAGE_KEY, AGENTIC_SIGNAL_TOKEN_STORAGE_KEY]);
+        const base = stored[AGENTIC_SIGNAL_URL_STORAGE_KEY] as string | undefined;
+        const token = stored[AGENTIC_SIGNAL_TOKEN_STORAGE_KEY] as string | undefined;
 
         if (!base) {
             return failure("not_configured", "Agentic Signal isn't set up: add its URL and token in ScribePal's popup.");
@@ -177,9 +176,9 @@ export class AgenticSignalService {
 
         if (!isRecord(body) || !Array.isArray(body.commands)) return notAgenticSignal(answer);
 
-        const commands: AgenticSignalCommand[] = body.commands
-            .filter((item: any) => typeof item?.command === "string")
-            .map((item: any) => ({command: item.command, description: typeof item.description === "string" ? item.description : ""}));
+        const commands: AgenticSignalCommand[] = (body.commands as unknown[])
+            .filter((item): item is Record<string, unknown> & {command: string} => isRecord(item) && typeof item.command === "string")
+            .map((item) => ({command: item.command, description: typeof item.description === "string" ? item.description : ""}));
 
         return {success: true, commands};
     };

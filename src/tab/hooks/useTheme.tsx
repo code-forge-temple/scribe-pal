@@ -20,11 +20,13 @@ export function useTheme (ref: RefObject<HTMLDivElement | null>) {
     }, [ref]);
 
     useEffect(() => {
-        applyTheme();
+        const onFocus = () => { void applyTheme(); };
 
-        window.addEventListener("focus", applyTheme);
+        onFocus();
 
-        return () => window.removeEventListener("focus", applyTheme);
+        window.addEventListener("focus", onFocus);
+
+        return () => window.removeEventListener("focus", onFocus);
     }, [applyTheme]);
 
     return applyTheme;

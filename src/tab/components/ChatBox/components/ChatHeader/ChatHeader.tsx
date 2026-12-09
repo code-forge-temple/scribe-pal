@@ -97,7 +97,9 @@ export const ChatHeader = withShadowStyles(({
     useEffect(() => {
         const updateDefaultLlm = () => {
             if (!selectedModel) {
-                polyfillStorageLocalGet("defaultLlm").then(({defaultLlm}: { defaultLlm: string }) => {
+                void polyfillStorageLocalGet("defaultLlm").then((stored) => {
+                    const defaultLlm = stored.defaultLlm as string | undefined;
+
                     if (defaultLlm && models.length && models.some(model => model.name === defaultLlm)) {
                         onModelSelect(defaultLlm);
                     }
@@ -144,11 +146,13 @@ export const ChatHeader = withShadowStyles(({
 
                             if (selectedModel === SELECT_MODEL_ACTIONS.NEW) {
                                 onOpenDialog("newModel");
+
                                 return;
                             }
 
                             if (selectedModel === SELECT_MODEL_ACTIONS.REFRESH) {
                                 onModelsRefresh();
+
                                 return;
                             }
 

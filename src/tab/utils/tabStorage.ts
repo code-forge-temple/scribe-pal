@@ -17,7 +17,7 @@ let queue: Promise<unknown> = Promise.resolve();
 
 export const updateChatBoxStorage = (
     {tabId, chatBoxId}: ChatBoxIds,
-    mutate: (chatBoxStorage: Record<string, any>) => void
+    mutate: (chatBoxStorage: Record<string, unknown>) => void
 ): Promise<void> => {
     queue = queue
         .then(async () => {

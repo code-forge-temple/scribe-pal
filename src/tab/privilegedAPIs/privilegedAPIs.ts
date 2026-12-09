@@ -7,7 +7,7 @@
 
 import {browser, getManifestVersion} from "../../common/browser";
 import {decrypt, windowPostEncryptedMessage} from "../utils/encryption";
-import {getTabStorage, setTabStorage} from "../utils/storageHelper";
+import {getTabStorage, setTabStorage, TabData} from "../utils/storageHelper";
 import {ErrorResponse, MessageData, MessageResponse, RuntimeConnectParams, StorageChanges} from "../utils/types";
 import {generateUniqueId, runtimeConnect} from "../utils/utils";
 import {PRIVILEGED_API} from "./constants";
@@ -24,7 +24,7 @@ import {
 } from "./types";
 
 
-export const polyfillStorageLocalGet = async (key: string | string[]): Promise<any> => {
+export const polyfillStorageLocalGet = async (key: string | string[]): Promise<Record<string, unknown>> => {
     if (browser && browser.storage?.local?.get) {
         return await browser.storage.local.get(key);
     } else {
@@ -37,7 +37,7 @@ export const polyfillStorageLocalGet = async (key: string | string[]): Promise<a
                 if (refKey === key) {
                     window.removeEventListener("message", listener);
 
-                    decrypt(encryptedResponse).then(response => {
+                    void decrypt<Record<string, unknown>>(encryptedResponse).then(response => {
                         resolve(response);
                     });
                 }
@@ -105,7 +105,7 @@ export const polyfillStorageOnChanged = (key: string | string[], listener: (chan
             const {subscriptionId: refSubscriptionId, response: encryptedResponse} = event.data;
 
             if (refSubscriptionId === subscriptionId) {
-                decrypt<StorageChanges>(encryptedResponse).then(listener);
+                void decrypt<StorageChanges>(encryptedResponse).then(listener);
             }
         };
 
@@ -131,7 +131,7 @@ export const polyfillStorageOnChanged = (key: string | string[], listener: (chan
     }
 };
 
-export const polyfillGetTabStorage = async (tabId: number): Promise<any> => {
+export const polyfillGetTabStorage = async (tabId: number): Promise<TabData> => {
     if (getManifestVersion() === 3) {
         return await getTabStorage(tabId);
     } else {
@@ -143,7 +143,7 @@ export const polyfillGetTabStorage = async (tabId: number): Promise<any> => {
 
                 window.removeEventListener("message", listener);
 
-                decrypt(encryptedResponse).then(response => {
+                void decrypt<TabData>(encryptedResponse).then(response => {
                     resolve(response);
                 });
             };
@@ -158,7 +158,7 @@ export const polyfillGetTabStorage = async (tabId: number): Promise<any> => {
     }
 };
 
-export const polyfillSetTabStorage = async (tabId: number, tabContents: any): Promise<void> => {
+export const polyfillSetTabStorage = async (tabId: number, tabContents: TabData | undefined): Promise<void> => {
     if (getManifestVersion() === 3) {
         return await setTabStorage(tabId, tabContents);
     } else {
@@ -181,9 +181,10 @@ export const polyfillSetTabStorage = async (tabId: number, tabContents: any): Pr
     }
 };
 
-export const polyfillRuntimeSendMessage = async (payload: any): Promise<any> => {
+// The answer is whatever the service worker sent back for this message: R names the type the caller expects.
+export const polyfillRuntimeSendMessage = async <R = unknown>(payload: unknown): Promise<R> => {
     if (browser && browser.runtime && browser.runtime.sendMessage) {
-        return await browser.runtime.sendMessage(payload);
+        return await browser.runtime.sendMessage<unknown, R>(payload);
     } else {
         const requestId = generateUniqueId();
 
@@ -196,7 +197,7 @@ export const polyfillRuntimeSendMessage = async (payload: any): Promise<any> => 
                 if (refRequestId === requestId) {
                     window.removeEventListener("message", listener);
 
-                    decrypt(encryptedResponse).then(response => {
+                    void decrypt<R>(encryptedResponse).then(response => {
                         resolve(response);
                     });
                 }
@@ -213,9 +214,14 @@ export const polyfillRuntimeSendMessage = async (payload: any): Promise<any> => 
     }
 };
 
-export async function polyfillScriptingExecuteScript (
-    options: { target: { tabId: number }; files?: string[]; func?: (...args: any[]) => any; args?: any[] }
-) {
+type ScriptInjection<Result> = {target: {tabId: number}} & (
+    | {files: string[]; func?: never; args?: never}
+    | {func: (...args: any[]) => Result; args: any[]; files?: never}
+);
+
+export async function polyfillScriptingExecuteScript<Result> (
+    options: ScriptInjection<Result>
+): Promise<chrome.scripting.InjectionResult<chrome.scripting.Awaited<Result>>[]> {
     if (browser.scripting && browser.scripting.executeScript) {
         return await browser.scripting.executeScript(options);
     } else if (browser.tabs && browser.tabs.executeScript) {
@@ -262,7 +268,7 @@ export const polyfillRuntimeConnect = <D extends keyof MessageData>({name, data,
                 const {portId: refPortId, response: encryptedResponse} = event.data;
 
                 if (refPortId === portId) {
-                    decrypt<MessageResponse[D]>(encryptedResponse).then(response => {
+                    void decrypt<MessageResponse[D]>(encryptedResponse).then(response => {
                         onMessage(response);
                     });
                 }

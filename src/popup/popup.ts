@@ -14,6 +14,7 @@ import "./popup.scss";
 
 const showNotification = (title: string, message: string) => {
     const iconUrl = browser.runtime.getURL("assets/icon48.png");
+
     browser.notifications.create("", {
         type: "basic",
         iconUrl,
@@ -68,17 +69,18 @@ document.addEventListener("DOMContentLoaded", () => {
     const extraSettings = document.querySelector(".extra-settings");
 
     if (toggleBtn && extraSettings) {
-        toggleBtn.addEventListener("click", async () => {
+        const toggleExtraSettings = async () => {
             const extraSettingsCollapsed = extraSettings.classList.toggle("collapsed");
+
             toggleBtn.classList.toggle("rotated");
 
             fitPopupHeight(500);
 
             if(!extraSettingsCollapsed) {
-                const response = await browser.runtime.sendMessage({type: MESSAGE_TYPES.FETCH_MODELS});
+                const response = await browser.runtime.sendMessage<unknown, {models?: LlmModel[]} | undefined>({type: MESSAGE_TYPES.FETCH_MODELS});
 
                 if (response && response.models) {
-                    const {defaultLlm} = await browser.storage.local.get("defaultLlm");
+                    const {defaultLlm}: Record<string, unknown> = await browser.storage.local.get("defaultLlm");
                     const defaultLlmSelect = document.getElementById("default-llm") as HTMLSelectElement;
                     const models: LlmModel[] = response.models;
                     const defaultLlmOptions = models.map((model: LlmModel) => {
@@ -107,11 +109,13 @@ document.addEventListener("DOMContentLoaded", () => {
                     defaultLlmSelect.append(...defaultLlmOptions);
                 }
             }
-        });
+        };
+
+        toggleBtn.addEventListener("click", () => { void toggleExtraSettings(); });
     }
 
     if (browser.commands && browser.commands.getAll) {
-        browser.commands.getAll().then((commands: any[]) => {
+        void browser.commands.getAll().then((commands) => {
             const showChatCommand = commands.find(cmd => cmd.name === 'show-chat');
             const shortcutInput = document.getElementById("keyboard-shortcut") as HTMLInputElement;
 
@@ -128,7 +132,7 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     }
 
-    browser.storage.local.get(["ollamaHost", "activeTheme", AGENTIC_SIGNAL_URL_STORAGE_KEY, AGENTIC_SIGNAL_TOKEN_STORAGE_KEY], (result: any) => {
+    browser.storage.local.get(["ollamaHost", "activeTheme", AGENTIC_SIGNAL_URL_STORAGE_KEY, AGENTIC_SIGNAL_TOKEN_STORAGE_KEY], (result: Record<string, unknown>) => {
         const ollamaUrl = document.getElementById("ollama-url") as HTMLInputElement;
         const agenticSignalUrl = document.getElementById("agentic-signal-url") as HTMLInputElement;
         const agenticSignalToken = document.getElementById("agentic-signal-token") as HTMLInputElement;
@@ -137,21 +141,22 @@ document.addEventListener("DOMContentLoaded", () => {
         let darkThemeActive = result.activeTheme === "dark";
 
         if (result.ollamaHost) {
-            ollamaUrl.value = result.ollamaHost;
+            ollamaUrl.value = result.ollamaHost as string;
         }
 
         if (result[AGENTIC_SIGNAL_URL_STORAGE_KEY]) {
-            agenticSignalUrl.value = result[AGENTIC_SIGNAL_URL_STORAGE_KEY];
+            agenticSignalUrl.value = result[AGENTIC_SIGNAL_URL_STORAGE_KEY] as string;
         }
 
         if (result[AGENTIC_SIGNAL_TOKEN_STORAGE_KEY]) {
-            agenticSignalToken.value = result[AGENTIC_SIGNAL_TOKEN_STORAGE_KEY];
+            agenticSignalToken.value = result[AGENTIC_SIGNAL_TOKEN_STORAGE_KEY] as string;
         }
 
         const renderTheme = () => {
             document.body.classList.toggle("dark-theme", darkThemeActive);
 
             if (toggle) toggle.checked = darkThemeActive;
+
             if (status) status.textContent = darkThemeActive ? "On" : "Off";
         };
 
@@ -160,9 +165,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
             renderTheme();
 
-            browser.storage.local.set({activeTheme: darkThemeActive ? "dark" : "light"});
+            void browser.storage.local.set({activeTheme: darkThemeActive ? "dark" : "light"});
 
-            browser.runtime.sendMessage({
+            void browser.runtime.sendMessage({
                 type: MESSAGE_TYPES.ACTION_UPDATE_THEME,
                 theme: darkThemeActive ? "dark" : "light",
             });
@@ -187,7 +192,7 @@ document.getElementById("save-ollama-url")?.addEventListener("click", () => {
     browser.storage.local.set({ollamaHost: url}, () => {
         showNotification("Saved", "Ollama API URL saved!");
 
-        browser.runtime.sendMessage({
+        void browser.runtime.sendMessage({
             type: MESSAGE_TYPES.ACTION_OLLAMA_HOST_UPDATED
         });
     });
@@ -197,7 +202,7 @@ const saveAgenticSignalSetting = (key: string, value: string, savedMessage: stri
     const done = () => {
         showNotification("Saved", savedMessage);
 
-        browser.runtime.sendMessage({
+        void browser.runtime.sendMessage({
             type: MESSAGE_TYPES.ACTION_AGENTIC_SIGNAL_UPDATED
         });
     };
@@ -240,7 +245,7 @@ document.getElementById("save-agentic-signal-token")?.addEventListener("click", 
 });
 
 document.getElementById("showChat")?.addEventListener("click", () => {
-    browser.runtime.sendMessage({
+    void browser.runtime.sendMessage({
         type: MESSAGE_TYPES.ACTION_SHOW_CHAT,
         message: "showChat",
     });
@@ -252,13 +257,13 @@ document.getElementById("save-default-llm")?.addEventListener("click", () => {
     browser.storage.local.set({defaultLlm: selectedLlm}, () => {
         showNotification("Saved", "Default LLM saved!");
 
-        browser.runtime.sendMessage({
+        void browser.runtime.sendMessage({
             type: MESSAGE_TYPES.ACTION_DEFAULT_LLM_UPDATED
         });
     });
 });
 
-document.getElementById("save-keyboard-shortcut")?.addEventListener("click", async () => {
+const openShortcutSettings = async () => {
     try {
         const isFirefox = navigator.userAgent.toLowerCase().indexOf('firefox') > -1;
 
@@ -285,4 +290,6 @@ document.getElementById("save-keyboard-shortcut")?.addEventListener("click", asy
             `Error handling shortcuts: ${error}`
         );
     }
-});
+};
+
+document.getElementById("save-keyboard-shortcut")?.addEventListener("click", () => { void openShortcutSettings(); });

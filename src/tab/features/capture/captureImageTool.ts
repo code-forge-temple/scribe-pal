@@ -62,7 +62,7 @@ export function startCaptureImage (onCaptureImageFinished: OnCaptureImageFinishe
         });
 
         overlay.addEventListener("mousemove", mouseMoveHandler);
-        overlay.addEventListener("mouseup", mouseUpHandler, {once: true});
+        overlay.addEventListener("mouseup", () => { void mouseUpHandler(); }, {once: true});
     };
 
     const mouseMoveHandler = (e: MouseEvent) => {
@@ -102,7 +102,7 @@ export function startCaptureImage (onCaptureImageFinished: OnCaptureImageFinishe
         await new Promise(resolve => setTimeout(resolve, 50));
 
         try {
-            const response = await polyfillRuntimeSendMessage({type: MESSAGE_TYPES.CAPTURE_VISIBLE_TAB});
+            const response = await polyfillRuntimeSendMessage<{dataUrl?: string; error?: string} | undefined>({type: MESSAGE_TYPES.CAPTURE_VISIBLE_TAB});
 
             if (response && response.dataUrl) {
                 try {
