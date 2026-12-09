@@ -6,7 +6,7 @@
  ************************************************************************/
 
 import {expect, test} from "@playwright/test";
-import {ScribePal, until} from "./support/scribePal";
+import {ScribePal, waitFor} from "./support/scribePal";
 import {and, attr, byClass, byTag} from "./support/shadowDom";
 import {MD_TEXT, openScribePal, SAMPLE_FILES} from "./support/suite";
 
@@ -131,7 +131,7 @@ test("rewinding to the first message keeps the files it and the attachments use"
     const before = suite.backend.chatBodies.length;
 
     await suite.app.click(await suite.app.node(byClass("resend-message")));
-    await until(async () => suite.backend.chatBodies.length > before && !(await suite.app.log()).at(-1)?.loading, 10000);
+    await waitFor(async () => suite.backend.chatBodies.length > before && !(await suite.app.log()).at(-1)?.loading, "the re-sent message's reply", 10000);
     await suite.app.page.waitForTimeout(500);
 
     expect.soft((await suite.app.log()).filter((message) => !message.modelSwitch), "back to the first message and its reply").toHaveLength(2);

@@ -50,7 +50,9 @@ import CaptureTxtSvg from '../../assets/menu-scale.svg';
 import CaptureImgSvg from '../../assets/media-image.svg';
 import AttachSvg from '../../assets/attachment.svg';
 import {useTheme} from "../../hooks/useTheme";
-import {polyfillRuntimeSendMessage, polyfillGetTabStorage, polyfillRuntimeConnect, polyfillSetTabStorage} from "../../privilegedAPIs/privilegedAPIs";
+import {polyfillRuntimeSendMessage, polyfillRuntimeConnect} from "../../privilegedAPIs/privilegedAPIs";
+import {removeChatBoxStorage} from "../../utils/tabStorage";
+import {onChatsVisibility, setChatsVisible} from "../../utils/chatVisibility";
 import {browser} from "../../../common/browser";
 import styles from "./ChatBox.scss?inline";
 import {withShadowStyles} from "../../utils/withShadowStyles";
@@ -269,21 +271,7 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [updateTheme]);
 
-    useEffect(() => {
-        const listener = (event: MessageEvent<{type?: string; visible: boolean}>) => {
-            const {type, visible} = event.data;
-
-            if (type === MESSAGE_TYPES.TOGGLE_CHAT_VISIBILITY) {
-                setIsVisible(visible);
-            }
-        };
-
-        window.addEventListener("message", listener);
-
-        return () => {
-            window.removeEventListener("message", listener);
-        };
-    }, []);
+    useEffect(() => onChatsVisibility(setIsVisible), []);
 
     useKeepInViewport({ref: boxRef, position, setPosition, isVisible, triggerCheck: isExpanded});
     useContainedWheel(boxRef);
@@ -681,17 +669,7 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
         }
 
         releaseAllFiles();
-
-        void (async () => {
-            const tabStorage = await polyfillGetTabStorage(tabId);
-
-            if (tabStorage.chatBoxes?.[chatBoxId]) {
-                delete tabStorage.chatBoxes[chatBoxId];
-
-                await polyfillSetTabStorage(tabId, tabStorage);
-            }
-        })();
-
+        void removeChatBoxStorage({tabId, chatBoxId});
         onRemove();
     };
 
@@ -738,15 +716,6 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
     const handleMinimize = () => { setIsMinimized(!isMinimized); };
     const handleExpand = () => {setIsExpanded(!isExpanded); };
 
-    const toggleChatVisibility = (visible: boolean) => {
-        window.postMessage(
-            {
-                type: MESSAGE_TYPES.TOGGLE_CHAT_VISIBILITY,
-                visible,
-            },
-            "*"
-        );
-    };
 
     const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -823,10 +792,10 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
                     <Tools actions={[
                         {
                             call: () => {
-                                toggleChatVisibility(false);
+                                setChatsVisible(false);
 
                                 startCapture((capturedText) => {
-                                    toggleChatVisibility(true);
+                                    setChatsVisible(true);
 
                                     showDialog("capturedText");
                                     setCaptureDraft({text: capturedText});
@@ -837,10 +806,10 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
                         },
                         {
                             call: () => {
-                                toggleChatVisibility(false);
+                                setChatsVisible(false);
 
                                 startCaptureImage((capturedImageBase64) => {
-                                    toggleChatVisibility(true);
+                                    setChatsVisible(true);
 
                                     showDialog("capturedImage");
                                     setCaptureDraft({image: capturedImageBase64});

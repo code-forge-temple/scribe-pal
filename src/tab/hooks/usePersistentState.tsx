@@ -39,9 +39,10 @@ export function usePersistentState<T> (
         void loadState();
     }, [loadState]);
 
+    // Not before the load: the default would be written over the stored value until it arrives.
     useEffect(() => {
-        void persistState();
-    }, [persistState]);
+        if (isLoaded) void persistState();
+    }, [persistState, isLoaded]);
 
     return [state, setState, isLoaded];
 }

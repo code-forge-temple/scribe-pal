@@ -19,9 +19,9 @@ import {
     isStartCommandMessageData,
     isStoreAttachedFileMessageData
 } from "./utils/types";
-import type {ExtensionNamespace} from "./utils/types";
+import type {ErrorResponse, ExtensionNamespace} from "./utils/types";
 import {AgenticSignalService} from "./services/agenticSignalService";
-import {CommandJobResponse} from "./services/agenticSignalService/types";
+import {CommandErrorResponse, CommandJobResponse} from "./services/agenticSignalService/types";
 import {
     commandBodyWithFiles,
     deleteAttachedFiles,
@@ -32,6 +32,11 @@ import {
 
 
 const KEEP_ALIVE_MS = 20000;
+
+// A call that fails still answers, or the chat box waits until Chrome closes the channel, and the error is lost.
+const failed = (error: unknown): ErrorResponse => ({success: false, error: error instanceof Error ? error.message : String(error)});
+
+const commandFailed = (error: unknown): CommandErrorResponse => ({...failed(error), code: "service_worker"});
 
 type MessageRequest = {
     type: string;
@@ -76,7 +81,7 @@ browser.runtime.onMessage.addListener((
         case MESSAGE_TYPES.FETCH_MODELS:
             void OllamaService.getInstance()
                 .fetchModels()
-                .then(responseCallback);
+                .then(responseCallback, (error: unknown) => responseCallback(failed(error)));
 
             return true;
 
@@ -84,7 +89,7 @@ browser.runtime.onMessage.addListener((
             if (request.model) {
                 void OllamaService.getInstance()
                     .deleteModel(request.model)
-                    .then(responseCallback);
+                    .then(responseCallback, (error: unknown) => responseCallback(failed(error)));
             } else {
                 responseCallback({error: "No model provided"});
             }
@@ -95,7 +100,7 @@ browser.runtime.onMessage.addListener((
             if (request.model) {
                 void OllamaService.getInstance()
                     .fetchModelContextLength(request.model)
-                    .then(responseCallback);
+                    .then(responseCallback, (error: unknown) => responseCallback(failed(error)));
             } else {
                 responseCallback({success: false, error: "No model provided"});
             }
@@ -105,14 +110,14 @@ browser.runtime.onMessage.addListener((
         case MESSAGE_TYPES.ABORT_AI_RESPONSE:
             void OllamaService.getInstance()
                 .abortAIResponse()
-                .then(responseCallback);
+                .then(responseCallback, (error: unknown) => responseCallback(failed(error)));
 
             return true;
 
         case MESSAGE_TYPES.FETCH_COMMANDS:
             void AgenticSignalService.getInstance()
                 .fetchCommands()
-                .then(responseCallback);
+                .then(responseCallback, (error: unknown) => responseCallback(commandFailed(error)));
 
             return true;
 
@@ -134,7 +139,7 @@ browser.runtime.onMessage.addListener((
             if (isJobMessageData(request)) {
                 void AgenticSignalService.getInstance()
                     .checkCommand(request.job)
-                    .then(responseCallback);
+                    .then(responseCallback, (error: unknown) => responseCallback(commandFailed(error)));
             } else {
                 responseCallback({success: false, code: "bad_request", error: "No job provided"});
             }
@@ -145,7 +150,7 @@ browser.runtime.onMessage.addListener((
             if (isJobMessageData(request)) {
                 void AgenticSignalService.getInstance()
                     .cancelCommand(request.job)
-                    .then(responseCallback);
+                    .then(responseCallback, (error: unknown) => responseCallback(commandFailed(error)));
             } else {
                 responseCallback({success: false, code: "bad_request", error: "No job provided"});
             }
@@ -154,7 +159,7 @@ browser.runtime.onMessage.addListener((
 
         case MESSAGE_TYPES.STORE_ATTACHED_FILE:
             if (isStoreAttachedFileMessageData(request)) {
-                void storeAttachedFile(request.base64).then(responseCallback);
+                void storeAttachedFile(request.base64).then(responseCallback, (error: unknown) => responseCallback(failed(error)));
             } else {
                 responseCallback({success: false, error: "No file provided"});
             }
@@ -163,7 +168,7 @@ browser.runtime.onMessage.addListener((
 
         case MESSAGE_TYPES.READ_ATTACHED_FILE:
             if (isReadAttachedFileMessageData(request)) {
-                void readAttachedFileResponse(request.id).then(responseCallback);
+                void readAttachedFileResponse(request.id).then(responseCallback, (error: unknown) => responseCallback(failed(error)));
             } else {
                 responseCallback({success: false, error: "No file id provided"});
             }
@@ -172,7 +177,7 @@ browser.runtime.onMessage.addListener((
 
         case MESSAGE_TYPES.DELETE_ATTACHED_FILES:
             if (isDeleteAttachedFilesMessageData(request)) {
-                void deleteAttachedFiles(request.ids).then(() => responseCallback({success: true}));
+                void deleteAttachedFiles(request.ids).then(() => responseCallback({success: true}), (error: unknown) => responseCallback(failed(error)));
             } else {
                 responseCallback({success: false, error: "No file ids provided"});
             }

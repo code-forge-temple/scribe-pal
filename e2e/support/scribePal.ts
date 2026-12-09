@@ -38,7 +38,7 @@ const FILE_INPUT = and(byTag("input"), (node) => attr(node, "type") === "file");
 const SET_SELECT_VALUE = "function (value) { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(this, value); "
     + "this.dispatchEvent(new Event('change', {bubbles: true})); }";
 
-export const until = async (condition: () => Promise<boolean>, timeout = 8000) => {
+const until = async (condition: () => Promise<boolean>, timeout = 8000) => {
     for (let waited = 0; waited < timeout; waited += 200) {
         if (await condition()) return true;
 
@@ -46,6 +46,10 @@ export const until = async (condition: () => Promise<boolean>, timeout = 8000) =
     }
 
     return condition();
+};
+
+export const waitFor = async (condition: () => Promise<boolean>, what: string, timeout = 8000) => {
+    if (!(await until(condition, timeout))) throw new Error(`Timed out after ${timeout} ms waiting for ${what}`);
 };
 
 const pick = (nodes: DomNode[], which: Which) => (which === "first" ? nodes[0] : which === "last" ? nodes.at(-1) : nodes[which]);
@@ -277,11 +281,11 @@ export class ScribePal {
     }
 
     async settle (before: number, added = 2, timeout = 24000) {
-        await until(async () => {
+        await waitFor(async () => {
             const log = await this.log();
 
             return log.length >= before + added && isLastReplyDone(log);
-        }, timeout);
+        }, "the reply to finish", timeout);
         await this.page.waitForTimeout(300);
 
         return this.log();
@@ -304,7 +308,7 @@ export class ScribePal {
         const before = (await this.pending()).length;
 
         await this.chooseFiles(paths);
-        await until(async () => (await this.pending()).length >= before + paths.length);
+        await waitFor(async () => (await this.pending()).length >= before + paths.length, `${paths.length} file(s) to attach`);
     }
 
     async selectModel (model: string) {

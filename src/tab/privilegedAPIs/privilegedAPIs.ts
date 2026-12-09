@@ -219,6 +219,10 @@ type ScriptInjection<Result> = {target: {tabId: number}} & (
     | {func: (...args: any[]) => Result; args: any[]; files?: never}
 );
 
+// tabs.executeScript gives each frame's value itself; callers read scripting.executeScript's {frameId, result}.
+const asInjectionResults = <Result>(values: unknown[] | undefined): chrome.scripting.InjectionResult<chrome.scripting.Awaited<Result>>[] =>
+    (values ?? []).map((result, frameId) => ({documentId: "", frameId, result: result as chrome.scripting.Awaited<Result>}));
+
 export async function polyfillScriptingExecuteScript<Result> (
     options: ScriptInjection<Result>
 ): Promise<chrome.scripting.InjectionResult<chrome.scripting.Awaited<Result>>[]> {
@@ -231,15 +235,15 @@ export async function polyfillScriptingExecuteScript<Result> (
             const args = options.args || [];
             const code = `(${options.func})(${args.map(arg => JSON.stringify(arg)).join(",")});`;
 
-            return await browser.tabs.executeScript(tabId, {code});
+            return asInjectionResults<Result>(await browser.tabs.executeScript(tabId, {code}));
         } else if (options.files && options.files.length > 0) {
-            let lastResult: any;
+            let lastResult: unknown[] = [];
 
             for (const file of options.files) {
                 lastResult = await browser.tabs.executeScript(tabId, {file});
             }
 
-            return lastResult;
+            return asInjectionResults<Result>(lastResult);
         } else {
             throw new Error("Either 'func' or 'files' must be provided to execute script");
         }

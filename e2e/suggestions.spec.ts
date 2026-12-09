@@ -8,7 +8,7 @@
 import {expect, test} from "@playwright/test";
 import {byClass} from "./support/shadowDom";
 import {openScribePal, PNG_BASE64} from "./support/suite";
-import {until} from "./support/scribePal";
+import {waitFor} from "./support/scribePal";
 
 const suite = openScribePal({viewport: {width: 1400, height: 1300}, agenticSignal: true}, (backend) => {
     backend.commands = [{command: "medical-analysis", description: "Reads medical images and lab reports."}];
@@ -21,11 +21,11 @@ const runSuggestion = async () => {
     const before = (await suite.app.log()).length;
 
     await suite.app.click(await suite.app.node(byClass("command-suggestion-run"), "last"));
-    await until(async () => {
+    await waitFor(async () => {
         const log = await suite.app.log();
 
         return log.length > before && !log.at(-1)?.loading && !/Running/.test(log.at(-1)?.text ?? "");
-    }, 15000);
+    }, "the suggested command's run to finish", 15000);
 };
 
 test("a suggestion before any message sent files says so, and runs nothing", async () => {

@@ -18,7 +18,6 @@ export const MESSAGE_TYPES = {
     ABORT_AI_RESPONSE: "abortAIResponse",
     CAPTURE_HTML: "captureHtml",
     DELETE_MODEL: "deleteModel",
-    TOGGLE_CHAT_VISIBILITY: "toggleChatVisibility",
     CAPTURE_VISIBLE_TAB: "captureVisibleTab",
     ACTION_DEFAULT_LLM_UPDATED: "actionDefaultLlmUpdated",
     ACTION_AGENTIC_SIGNAL_UPDATED: "actionAgenticSignalUpdated",

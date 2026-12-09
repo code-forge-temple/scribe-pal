@@ -8,7 +8,7 @@
 import {expect, test} from "@playwright/test";
 import type {ChatMessage} from "../src/tab/utils/types";
 import {ListingAnswer} from "./support/mockBackend";
-import {until} from "./support/scribePal";
+import {waitFor} from "./support/scribePal";
 import {byClass} from "./support/shadowDom";
 import {openScribePal} from "./support/suite";
 
@@ -129,7 +129,7 @@ test("re-sending a message from before a switch draws the line again before it",
 
     suite.backend.replies.push("resent answer");
     await suite.app.click(await suite.app.node(byClass("resend-message"), userIndexes.indexOf(index)));
-    await until(async () => (await suite.app.log()).at(-1)?.text === "resent answer", 12000);
+    await waitFor(async () => (await suite.app.log()).at(-1)?.text === "resent answer", "the re-sent message's answer", 12000);
 
     const after = await suite.app.log();
 
@@ -148,7 +148,7 @@ test("a fence with a space before 'command' is a card, and a notice after it lea
 
     await suite.app.type("/nosuchcommand hi");
     await pressEnter();
-    await until(async () => (await suite.app.log()).length > before, 6000);
+    await waitFor(async () => (await suite.app.log()).length > before, "the unknown command's notice", 6000);
     await wait(500);
     expect.soft((await suite.app.log()).at(-1)?.text, "an 'isn't available' notice").toMatch(/isn't available/);
     expect.soft((await suite.app.texts(byClass("command-suggestion"))).some((text) => text.includes("Run /research: sodium batteries?")), "the card stays open").toBe(true);
@@ -165,7 +165,7 @@ test("a switch during a command run: the model the command was sent to answers, 
     await pressEnter();
     await wait(1500);
     await suite.app.selectModel("mock2:latest");
-    await until(() => logHas("Answer from the pinned model."), 16000);
+    await waitFor(() => logHas("Answer from the pinned model."), "the pinned model's answer", 16000);
     await wait(500);
 
     const log = (await suite.app.log()).slice(before);
@@ -185,7 +185,7 @@ test("re-sending while a reply streams is ignored", async () => {
     await pressEnter();
     await wait(700);
     await suite.app.click(await suite.app.node(byClass("resend-message")));
-    await until(async () => (await suite.app.log()).at(-1)?.text === "slow answer", 9000);
+    await waitFor(async () => (await suite.app.log()).at(-1)?.text === "slow answer", "the slow answer", 9000);
     await wait(800);
 
     const log = await suite.app.log();
@@ -242,7 +242,7 @@ test("a notice landing mid-stream doesn't end the reply, nor does deleting it", 
     await wait(300);
     expect.soft(await suite.app.inputDisabled(), "deleting the notice doesn't stop the reply").toBe(true);
 
-    await until(async () => (await suite.app.log())[before + 1]?.text === "Final answer.", 9000);
+    await waitFor(async () => (await suite.app.log())[before + 1]?.text === "Final answer.", "the answer after the thinking", 9000);
     await wait(500);
     log = await suite.app.log();
     expect.soft(log[before + 1]?.text).toBe("Final answer.");
@@ -263,7 +263,7 @@ test("deleting a running command's message leaves the run and the lock in place"
     await wait(300);
     expect.soft(await suite.app.inputDisabled(), "the input stays locked").toBe(true);
 
-    await until(() => logHas("answer after its question was deleted"), 12000);
+    await waitFor(() => logHas("answer after its question was deleted"), "the orphaned run's answer", 12000);
     expect.soft(await logHas("answer after its question was deleted"), "the run still answers").toBe(true);
     expect.soft(await logHas("/research orphan")).toBe(false);
     await expect.poll(() => suite.app.inputDisabled()).toBe(false);
@@ -294,7 +294,7 @@ test("a run whose model was deleted meanwhile is answered by the selected one", 
     await suite.app.toTab("actionOllamaHostUpdated");
     await wait(600);
     await suite.app.selectModel("mock2:latest");
-    await until(() => logHas("answered by the selected model"), 12000);
+    await waitFor(() => logHas("answered by the selected model"), "the selected model's answer", 12000);
     expect(suite.backend.lastChat.model).toBe("mock2:latest");
     await restoreModels();
 });
