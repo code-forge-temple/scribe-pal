@@ -29,7 +29,7 @@ import {
     isEmptyCommandResult,
     parseCommandMessage
 } from "../../utils/agenticSignal";
-import {MESSAGE_TIME_NOTE, messageTimeStamp} from "../../utils/messageTime";
+import {MESSAGE_TIME_NOTE} from "../../utils/messageTime";
 import {rewoundTo, withModelSwitch, withoutStraySwitches} from "../../utils/modelSwitch";
 import {EXTENSION_NAME, MESSAGE_TYPES} from "../../../common/constants";
 import {ChatInput} from "./components/ChatInput";
@@ -61,49 +61,12 @@ import {ImageModal} from "./components/ImageModal";
 import {ATTACHED_TAG, CAPTURED_IMAGE_TAG, CAPTURED_TAG} from "../../utils/constants";
 import {FilesModal} from "./components/FilesModal";
 import {PromptModal} from "./components/PromptModal";
-
-// Attached files stay out of the text: the message keeps them, and the background reads them in for the model.
-const formatMessage = (message: string, {capturedText, capturedImage}: {capturedText: string, capturedImage: string}) => {
-    const newMessage = message.replace(
-        CAPTURED_IMAGE_TAG,
-        capturedImage ? (`\n![Captured Image](${capturedImage})\n`) : ""
-    );
-
-    return newMessage.replace(
-        CAPTURED_TAG,
-        capturedText ? ("\n```text\n" + capturedText + "\n```\n") : ""
-    );
-}
-
-const ROLE = {
-    USER: "user",
-    SYSTEM: "system",
-    ASSISTANT: "assistant"
-} as const;
+import {formatMessage, ROLE, stamped, systemMessage, toConversation} from "./conversation";
 
 // One array for every render: the files modal resets its list whenever this changes.
 const NO_FILES: AttachedFile[] = [];
 
 const NO_ANSWER: CommandErrorResponse = {success: false, code: "no_answer", error: "The extension's background script didn't answer."};
-
-const systemMessage = (...parts: string[]): Message[] => {
-    const prompt = parts.map((part) => part.trim()).filter(Boolean).join("\n\n");
-
-    return prompt ? [{role: ROLE.SYSTEM, content: prompt}] : [];
-};
-
-// On a line of its own, so a message opening with a fence, a heading or a list keeps it.
-const stamped = (text: string, at?: number) => at === undefined ? text : `${messageTimeStamp(at)}\n${text}`;
-
-// A command reply's results go to the model just before that reply, as a user message. A command's files went to the workflow.
-const toConversation = (messages: Omit<ChatMessage, "id">[]): Message[] => messages
-    .filter((msg) => !msg.loading && !msg.modelSwitch)
-    .flatMap((msg): Message[] => [
-        ...(msg.commandResults ? [{role: ROLE.USER, content: stamped(msg.commandResults.content, msg.commandResults.receivedAt)}] : []),
-        msg.sender === ROLE.USER
-            ? {role: ROLE.USER, content: stamped(msg.text, msg.sentAt), ...(msg.attachments && !msg.command ? {files: msg.attachments} : {})}
-            : {role: ROLE.ASSISTANT, content: msg.text}
-    ]);
 
 const askAgenticSignal = (payload: CommandMessageData[keyof CommandMessageData]): Promise<CommandJobResponse> =>
     polyfillRuntimeSendMessage<CommandJobResponse | undefined>(payload)
