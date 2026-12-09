@@ -138,6 +138,15 @@ export type EventData<T extends keyof MessageData> =
     BrowserRuntimeSendMessage |
     BrowserRuntimeConnect<T>;
 
+export type PrivilegedRequest = EventData<keyof MessageData>;
+
+export type PrivilegedRequestType = PrivilegedRequest["type"];
+
+// The content receiver's handlers by request type, each given its own request's type.
+export type PrivilegedRequestHandlers<K extends PrivilegedRequestType = PrivilegedRequestType> = {
+    [T in K]: (request: Extract<PrivilegedRequest, {type: T}>) => void;
+};
+
 export type EventDataResponse =
     BrowserStorageLocalGetResponse |
     BrowserStorageLocalSetResponse |

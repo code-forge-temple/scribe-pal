@@ -16,7 +16,7 @@ export default (env) => {
 
     if (browser !== "chrome") {
         updatedBaseConfig.entry.contentReceiver =
-      "./src/tab/privilegedAPIs/contentReceiver.ts";
+      "./src/tab/privilegedAPIs/contentReceiver/index.ts";
     }
 
     return updatedBaseConfig;

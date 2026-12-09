@@ -110,14 +110,6 @@
       "count": 1
     }
   },
-  "src/tab/privilegedAPIs/contentReceiver.ts": {
-    "complexity": {
-      "count": 2
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/tab/serviceWorker.ts": {
     "complexity": {
       "count": 1
