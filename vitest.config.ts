@@ -21,7 +21,7 @@ const svgAsComponent = (): Plugin => ({
 export default defineConfig({
     plugins: [svgAsComponent()],
     test: {
-        include: ["src/**/*.test.{ts,tsx}"],
+        include: ["src/**/*.test.{ts,tsx}", "scripts/**/*.test.ts"],
         // Node by default: jsdom takes seconds per file. A file that renders says `// @vitest-environment jsdom` under its header.
         environment: "node",
         pool: "threads",

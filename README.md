@@ -25,6 +25,7 @@ ScribePal is an Open Source intelligent browser extension that leverages AI to e
             - [II. For production](#ii-for-production)
         - [Linting](#linting)
         - [Testing](#testing)
+        - [Code health](#code-health)
         - [Load in browser](#load-in-browser)
     - [Alternative Installation Options](#alternative-installation-options)
         - [A. Install via Browser Stores](#a-install-via-browser-stores)
@@ -191,6 +192,17 @@ npx playwright install chromium
 npm run test:e2e
 ```
 To run one file, build first (`npm run dev:chrome`), then for example `npx playwright test e2e/attachments.spec.ts`.
+
+### Code health
+
+Each TypeScript file is scored from 1 to 10 for complexity, nesting and size (the rules are in `eslint.code-health.js`). `npm run lint` fails on any new violation; the ones already there are recorded in `eslint-suppressions.json`.
+```sh
+npm run health                       # the whole repo: average, bands, the lowest files
+npm run health -- --changed          # changed files against the last commit, before → after
+npm run health -- --files <file>...  # the same for the files named
+npm run health -- --hotspots         # files that change often and score low
+npm run lint:prune                   # after fixing a recorded violation
+```
 
 ### Load in browser
 

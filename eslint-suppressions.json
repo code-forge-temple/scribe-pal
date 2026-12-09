@@ -1,0 +1,158 @@
+{
+  "e2e/support/mockBackend.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "e2e/support/scribePal.ts": {
+    "max-params": {
+      "count": 1
+    }
+  },
+  "src/popup/popup.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/tab/components/ChatBox/ChatBox.tsx": {
+    "complexity": {
+      "count": 3
+    },
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "max-nested-callbacks": {
+      "count": 1
+    }
+  },
+  "src/tab/components/ChatBox/components/ChatInput/ChatInput.tsx": {
+    "complexity": {
+      "count": 2
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/expression-complexity": {
+      "count": 1
+    }
+  },
+  "src/tab/components/ChatBox/components/ChatLog/ChatLog.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "sonarjs/expression-complexity": {
+      "count": 1
+    }
+  },
+  "src/tab/components/ChatBox/components/ContextGauge/ContextGauge.tsx": {
+    "complexity": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    },
+    "sonarjs/expression-complexity": {
+      "count": 1
+    }
+  },
+  "src/tab/components/ChatBox/components/FilesModal/FilesModal.tsx": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/tab/components/ChatBox/components/LlmSettingsModal/LlmSettingsModal.tsx": {
+    "max-nested-callbacks": {
+      "count": 1
+    }
+  },
+  "src/tab/components/ChatBox/components/RichTextArea/RichTextArea.tsx": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/tab/components/MarkdownRenderer/MarkdownRenderer.tsx": {
+    "max-nested-callbacks": {
+      "count": 1
+    }
+  },
+  "src/tab/features/capture/captureImageTool.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/tab/hooks/useChatLog.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/tab/hooks/useContainedWheel.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "sonarjs/expression-complexity": {
+      "count": 1
+    }
+  },
+  "src/tab/hooks/useKeepInViewport.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/tab/privilegedAPIs/contentReceiver.ts": {
+    "complexity": {
+      "count": 2
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/tab/serviceWorker.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/tab/services/agenticSignalService/agenticSignalService.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/tab/services/ollamaService/inlineThinking.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/tab/services/ollamaService/ollamaService.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "src/tab/utils/types.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "sonarjs/expression-complexity": {
+      "count": 2
+    }
+  }
+}

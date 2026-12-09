@@ -12,8 +12,10 @@
         "build:chrome": "tsc --noEmit && webpack --mode production --env browser=chrome --config webpack.config.mjs",
         "build:firefox": "tsc --noEmit && webpack --mode production --env browser=firefox --config webpack.config.mjs",
         "lint": "eslint .",
+        "lint:prune": "eslint . --prune-suppressions",
         "test": "vitest run",
         "test:e2e": "npm run dev:chrome && playwright test",
+        "health": "node --disable-warning=ExperimentalWarning scripts/code-health.ts",
         "dev": "npm run lint && concurrently \"npm run dev:chrome\" \"npm run dev:firefox\"",
         "build": "npm run lint && concurrently \"npm run build:chrome\" \"npm run build:firefox\""
     },
@@ -48,6 +50,7 @@
         "eslint": "^9.39.2",
         "eslint-plugin-react-hooks": "^5.1.0",
         "eslint-plugin-react-refresh": "^0.4.19",
+        "eslint-plugin-sonarjs": "^4.2.3",
         "globals": "^16.0.0",
         "jsdom": "^30.1.3",
         "raw-loader": "^4.0.2",

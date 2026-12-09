@@ -3,6 +3,7 @@ import globals from "globals";
 import reactHooks from "eslint-plugin-react-hooks";
 import reactRefresh from "eslint-plugin-react-refresh";
 import tseslint from "typescript-eslint";
+import {codeHealthConfig} from "./eslint.code-health.js";
 
 export default tseslint.config(
     {ignores: ["dist", "node_modules"]},
@@ -108,5 +109,6 @@ export default tseslint.config(
         // The tools read these as default exports, as do the module shapes declared for imports.
         files: ["*.config.{ts,mjs}", "e2e/support/checkBuild.ts", "**/*.d.ts"],
         rules: {"no-restricted-exports": "off"},
-    }
+    },
+    ...codeHealthConfig
 );

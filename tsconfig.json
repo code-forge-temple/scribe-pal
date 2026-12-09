@@ -18,11 +18,13 @@
         "resolveJsonModule": true,
         "isolatedModules": true,
         "noEmit": true,
+        "allowImportingTsExtensions": true,
         "jsx": "react"
     },
     "include": [
         "src",
         "e2e",
+        "scripts",
         "playwright.config.ts",
         "libs/opencv/opencv.js"
     ],
