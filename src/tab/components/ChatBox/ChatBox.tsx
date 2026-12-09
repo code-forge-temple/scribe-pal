@@ -36,35 +36,22 @@ import {ChatInput} from "./components/ChatInput";
 import {ChatLog} from "./components/ChatLog";
 import {ChatHeader} from "./components/ChatHeader";
 import {useChatLog} from "../../hooks/useChatLog";
-import {Tools} from "./components/Tools";
 import {useKeepInViewport} from "../../hooks/useKeepInViewport";
 import {useContainedWheel} from "../../hooks/useContainedWheel";
-import {startCapture} from "../../features/capture/captureTool";
-import {CapturedTextModal} from "./components/CapturedTextModal";
-import {ReferencesList} from "./components/ReferencesList";
 import {prefixChatBoxId} from "../../utils/utils";
 import {attachmentsFor, latestSentFiles} from "../../utils/attachedFiles";
 import {useAttachedFiles} from "../../hooks/useAttachedFiles";
-import PromptSvg from '../../assets/eye-solid.svg';
-import CaptureTxtSvg from '../../assets/menu-scale.svg';
-import CaptureImgSvg from '../../assets/media-image.svg';
-import AttachSvg from '../../assets/attachment.svg';
 import {useTheme} from "../../hooks/useTheme";
 import {polyfillRuntimeSendMessage, polyfillRuntimeConnect} from "../../privilegedAPIs/privilegedAPIs";
 import {removeChatBoxStorage} from "../../utils/tabStorage";
-import {onChatsVisibility, setChatsVisible} from "../../utils/chatVisibility";
+import {onChatsVisibility} from "../../utils/chatVisibility";
 import {browser} from "../../../common/browser";
 import styles from "./ChatBox.scss?inline";
 import {withShadowStyles} from "../../utils/withShadowStyles";
-import {startCaptureImage} from "../../features/capture/captureImageTool";
-import {ImageModal} from "./components/ImageModal";
-import {ATTACHED_TAG, CAPTURED_IMAGE_TAG, CAPTURED_TAG} from "../../utils/constants";
-import {FilesModal} from "./components/FilesModal";
-import {PromptModal} from "./components/PromptModal";
+import {ATTACHED_TAG} from "../../utils/constants";
 import {formatMessage, ROLE, stamped, systemMessage, toConversation} from "./conversation";
-
-// One array for every render: the files modal resets its list whenever this changes.
-const NO_FILES: AttachedFile[] = [];
+import {ChatBoxDialogs} from "./components/ChatBoxDialogs";
+import {CaptureDraft, ChatBoxTools} from "./components/ChatBoxTools";
 
 const NO_ANSWER: CommandErrorResponse = {success: false, code: "no_answer", error: "The extension's background script didn't answer."};
 
@@ -104,7 +91,7 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
     const [capturedText, setCapturedText] = usePersistentState<string>("capturedText", "", {tabId, chatBoxId});
     const [capturedImage, setCapturedImage] = usePersistentState<string>("capturedImage", "", {tabId, chatBoxId});
     const [openDialog, setOpenDialog] = useState<ChatDialog | null>(null);
-    const [captureDraft, setCaptureDraft] = useState<{text?: string; image?: string}>({});
+    const [captureDraft, setCaptureDraft] = useState<CaptureDraft>({});
     const [promptMessage, setPromptMessage, isPromptMessageLoaded] = usePersistentState<string>("promptMessage", "", {tabId, chatBoxId});
 
     // Opening or closing any dialog drops a capture that wasn't saved.
@@ -679,20 +666,6 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
     const handleMinimize = () => { setIsMinimized(!isMinimized); };
     const handleExpand = () => {setIsExpanded(!isExpanded); };
 
-    const fileInputRef = useRef<HTMLInputElement>(null);
-
-    const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-        const files = [...(event.target.files ?? [])];
-
-        if (!files.length) return;
-
-        void attach(files);
-
-        if (fileInputRef.current) {
-            fileInputRef.current.value = "";
-        }
-    };
-
     return (
         <div
             id={prefixChatBoxId(chatBoxId)}
@@ -742,125 +715,32 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
                         onSkipSuggestion={handleSkipSuggestion}
                         onViewAttachment={(files, index) => { setViewedAttachment({files, index}); showDialog("attachmentViewer"); }}
                     />
-                    <input
-                        ref={fileInputRef}
-                        type="file"
-                        name="attachments"
-                        aria-label="Attach files"
-                        multiple
-                        style={{display: "none"}}
-                        onChange={handleFileChange}
+                    <ChatBoxTools
+                        capturedText={capturedText}
+                        capturedImage={capturedImage}
+                        attachedFiles={attachedFiles}
+                        promptMessage={promptMessage}
+                        onCaptured={(dialog, draft) => { showDialog(dialog); setCaptureDraft(draft); }}
+                        onAttach={(files) => { void attach(files); }}
+                        onShowDialog={showDialog}
+                        onClearCapturedText={() => setCapturedText("")}
+                        onClearCapturedImage={() => setCapturedImage("")}
+                        onClearAttachedFiles={() => replaceAttachedFiles([])}
                     />
-                    <Tools actions={[
-                        {
-                            call: () => {
-                                setChatsVisible(false);
-
-                                startCapture((capturedText) => {
-                                    setChatsVisible(true);
-
-                                    showDialog("capturedText");
-                                    setCaptureDraft({text: capturedText});
-                                });
-                            },
-                            label: <>Capture <CaptureTxtSvg className={capturedText ? "icon" : ""} /></>,
-                            tooltip: "capture text",
-                        },
-                        {
-                            call: () => {
-                                setChatsVisible(false);
-
-                                startCaptureImage((capturedImageBase64) => {
-                                    setChatsVisible(true);
-
-                                    showDialog("capturedImage");
-                                    setCaptureDraft({image: capturedImageBase64});
-                                });
-                            },
-                            label: <>Capture <CaptureImgSvg className={capturedImage ? "icon" : ""} /></>,
-                            tooltip: "capture image",
-                        },
-                        {
-                            call: () => {
-                                if (fileInputRef.current) {
-                                    fileInputRef.current.click();
-                                }
-                            },
-                            label: <>Attach <AttachSvg className={attachedFiles.length ? "icon" : ""} /></>,
-                            tooltip: "attach files",
-                        },
-                        {
-                            call: () => {
-                                showDialog("prompt");
-                            },
-                            label: "Prompt",
-                            tooltip: "add prompt",
-                            icon: promptMessage ? <PromptSvg className="icon" /> : undefined
-                        },
-                    ]} />
-                    <ReferencesList list={[
-                        ... (capturedText ? [
-                            {
-                                text: CAPTURED_TAG,
-                                tooltip: "Click to view captured text",
-                                onClick: () => {
-                                    showDialog("capturedText");
-                                },
-                                onClose: () => {
-                                    setCapturedText("");
-                                }
-                            }
-                        ] : []),
-                        ... (capturedImage ? [
-                            {
-                                text: CAPTURED_IMAGE_TAG,
-                                tooltip: "Click to view captured image",
-                                onClick: () => {
-                                    showDialog("capturedImage");
-                                },
-                                onClose: () => {
-                                    setCapturedImage("");
-                                }
-                            }
-                        ] : []),
-                        ... (attachedFiles.length ? [
-                            {
-                                text: ATTACHED_TAG,
-                                tooltip: "Click to view attached files",
-                                onClick: () => {
-                                    showDialog("attachedFiles");
-                                },
-                                onClose: () => {
-                                    replaceAttachedFiles([]);
-                                }
-                            }
-                        ] : []),
-
-                    ]} />
-                    <CapturedTextModal
-                        visible={openDialog === "capturedText"}
-                        richText={captureDraft.text ?? capturedText}
-                        savedRichText={capturedText}
-                        onUpdate={(txt:string) => { setCapturedText(txt); showDialog(null); }} />
-                    <FilesModal
-                        visible={openDialog === "attachedFiles"}
-                        files={attachedFiles}
-                        onUpdate={(files: AttachedFile[]) => { replaceAttachedFiles(files); showDialog(null); }} />
-                    <FilesModal
-                        visible={openDialog === "attachmentViewer"}
-                        files={viewedAttachment?.files ?? NO_FILES}
-                        selectedIndex={viewedAttachment?.index}
-                        readOnly={true}
-                        onUpdate={() => showDialog(null)} />
-                    <ImageModal
-                        visible={openDialog === "capturedImage"}
-                        imageBase64={captureDraft.image ?? capturedImage}
-                        savedImageBase64={capturedImage}
-                        onUpdate={(txt:string) => { setCapturedImage(txt); showDialog(null); }} />
-                    <PromptModal
-                        visible={openDialog === "prompt"}
-                        prompt={promptMessage}
-                        onUpdate={(txt:string) => { setPromptMessage(txt); showDialog(null); }} />
+                    <ChatBoxDialogs
+                        openDialog={openDialog}
+                        captureDraft={captureDraft}
+                        capturedText={capturedText}
+                        capturedImage={capturedImage}
+                        attachedFiles={attachedFiles}
+                        viewedAttachment={viewedAttachment}
+                        promptMessage={promptMessage}
+                        onCapturedTextSave={setCapturedText}
+                        onCapturedImageSave={setCapturedImage}
+                        onAttachedFilesSave={replaceAttachedFiles}
+                        onPromptSave={setPromptMessage}
+                        onClose={() => showDialog(null)}
+                    />
                     <ChatInput
                         message={message}
                         onMessageChange={setMessage}
