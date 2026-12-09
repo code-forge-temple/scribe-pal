@@ -11,7 +11,7 @@ import "./serviceWorker";
 
 type Respond = (response?: unknown) => void;
 
-type Port = {name: string; onMessage: {addListener: (listener: (data: unknown) => Promise<void>) => void}; postMessage: (part: unknown) => void; disconnect: () => void};
+type Port = {name: string; onMessage: {addListener: (listener: (data: unknown) => void) => void}; postMessage: (part: unknown) => void; disconnect: () => void};
 
 type Listeners = {
     message: (request: unknown, sender: unknown, respond: Respond) => unknown;
@@ -235,11 +235,17 @@ describe("the service worker", () => {
 
     describe("streams over a port", () => {
         const openPort = (name: string) => {
-            const port = {name, onMessage: {addListener: vi.fn<(listener: (data: unknown) => Promise<void>) => void>()}, postMessage: vi.fn(), disconnect: vi.fn()};
+            const port = {name, onMessage: {addListener: vi.fn<(listener: (data: unknown) => void) => void>()}, postMessage: vi.fn(), disconnect: vi.fn()};
 
             mocks.listeners.connect(port);
 
-            return {port, receive: (data: unknown) => port.onMessage.addListener.mock.calls[0][0](data)};
+            // Done once the port closes: the stream has sent its last part by then.
+            const receive = async (data: unknown) => {
+                port.onMessage.addListener.mock.calls[0][0](data);
+                await vi.waitFor(() => expect(port.disconnect).toHaveBeenCalled());
+            };
+
+            return {port, receive};
         };
 
         const chunks = async function* (...parts: unknown[]) {

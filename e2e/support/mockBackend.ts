@@ -54,6 +54,7 @@ export class MockBackend {
     commands: WorkflowCommand[] = [{command: "research", description: "Researches a topic."}];
     listing: ListingAnswer = "commands";
     listingDelayMs = 0;
+    listingRequests = 0;
     jobResult = "Done.";
     slowJobChecks = 0;
     readonly chatBodies: OllamaChatBody[] = [];
@@ -132,6 +133,7 @@ export class MockBackend {
         }
 
         if (path === "/workflows" || path === "/workflows/") {
+            this.listingRequests++;
             await wait(this.listingDelayMs);
 
             switch (this.listing) {

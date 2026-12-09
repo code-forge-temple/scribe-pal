@@ -27,7 +27,7 @@ const baseConfig = (browser, manifestFile) => ({
     devtool: "source-map",
     entry: {
         popup: "./src/popup/popup.ts",
-        serviceWorker: "./src/tab/serviceWorker.ts",
+        serviceWorker: "./src/tab/serviceWorker/index.ts",
         injectedScript: "./src/tab/injectedScript.ts",
     },
     output: {

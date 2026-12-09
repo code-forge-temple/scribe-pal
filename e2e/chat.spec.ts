@@ -52,6 +52,9 @@ const restoreModels = async () => {
 };
 
 test("the system prompt holds the user's prompt, the commands and the time note; messages are stamped", async () => {
+    // The chat box asks for the commands as it opens; a message sent before they arrive has no commands section.
+    await waitFor(async () => suite.backend.listingRequests > 0, "the chat box to ask for the commands");
+    await wait(500);
     suite.backend.replies.push("Here is what I know.\n\n```command\n/research solid-state batteries\n```");
     await suite.app.send("hello");
 
