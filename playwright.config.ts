@@ -11,6 +11,7 @@ export default defineConfig({
     testDir: "./e2e",
     globalSetup: "./e2e/support/checkBuild.ts",
     timeout: 90_000,
-    expect: {timeout: 8_000},
+    // Generous: three browsers at once on a busy machine can stall for seconds; a passing check waits no longer for it.
+    expect: {timeout: 15_000},
     reporter: [["list"]],
 });

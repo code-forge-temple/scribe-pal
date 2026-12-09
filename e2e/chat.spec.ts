@@ -9,7 +9,7 @@ import {expect, test} from "@playwright/test";
 import type {ChatMessage} from "../src/tab/utils/types";
 import {ListingAnswer} from "./support/mockBackend";
 import {waitFor} from "./support/scribePal";
-import {byClass} from "./support/shadowDom";
+import {byClass, byTag} from "./support/shadowDom";
 import {openScribePal} from "./support/suite";
 
 // eslint-disable-next-line max-len
@@ -45,16 +45,30 @@ const deleteMessage = async (text: string) => {
     await wait(500);
 };
 
+const lastMessage = async () => (await suite.app.log()).at(-1);
+
+const modelOptions = () => suite.app.texts(byTag("option"));
+
+const untilRunning = () => waitFor(async () => /^ScribePal: Running/.test((await lastMessage())?.text ?? ""), "the command to be running");
+
+// On screen: a streaming reply's thinking is stored only when something else saves the log.
+const untilThinking = () => waitFor(async () => (await suite.app.nodes(byClass("chat-log-thinking"))).length > 0, "the reply to be thinking");
+
+const untilModels = async (shown: string, present = true) => {
+    await expect.poll(async () => (await modelOptions()).includes(shown), `${shown} ${present ? "listed" : "gone"}`).toBe(present);
+};
+
 const restoreModels = async () => {
     suite.backend.models = [...MODELS];
     await suite.app.toTab("actionOllamaHostUpdated");
-    await wait(600);
+    await untilModels("mock:latest");
 };
 
 test("the system prompt holds the user's prompt, the commands and the time note; messages are stamped", async () => {
-    // The chat box asks for the commands as it opens; a message sent before they arrive has no commands section.
-    await waitFor(async () => suite.backend.listingRequests > 0, "the chat box to ask for the commands");
-    await wait(500);
+    // A message sent before the command list arrives has no commands section: wait until the / menu lists one.
+    await suite.app.type("/", {escape: false});
+    await expect.poll(() => suite.app.texts(byClass("chat-input-suggestion-value")), "the command list to arrive").toContain("/research");
+    await suite.app.type("");
     suite.backend.replies.push("Here is what I know.\n\n```command\n/research solid-state batteries\n```");
     await suite.app.send("hello");
 
@@ -166,7 +180,7 @@ test("a switch during a command run: the model the command was sent to answers, 
 
     await suite.app.type("/research pinned");
     await pressEnter();
-    await wait(1500);
+    await untilRunning();
     await suite.app.selectModel("mock2:latest");
     await waitFor(() => logHas("Answer from the pinned model."), "the pinned model's answer", 16000);
     await wait(500);
@@ -186,7 +200,7 @@ test("re-sending while a reply streams is ignored", async () => {
 
     await suite.app.type("slow one");
     await pressEnter();
-    await wait(700);
+    await waitFor(async () => Boolean((await lastMessage())?.loading), "the reply to be on its way");
     await suite.app.click(await suite.app.node(byClass("resend-message")));
     await waitFor(async () => (await suite.app.log()).at(-1)?.text === "slow answer", "the slow answer", 9000);
     await wait(800);
@@ -230,10 +244,10 @@ test("a notice landing mid-stream doesn't end the reply, nor does deleting it", 
 
     await suite.app.type("think then answer");
     await pressEnter();
-    await wait(900);
+    await untilThinking();
     suite.backend.tagsFail = true;
     await suite.app.toTab("actionOllamaHostUpdated");
-    await wait(900);
+    await waitFor(async () => /Error fetching models/.test((await lastMessage())?.text ?? ""), "the notice");
 
     let log = await suite.app.log();
 
@@ -253,7 +267,7 @@ test("a notice landing mid-stream doesn't end the reply, nor does deleting it", 
 
     suite.backend.tagsFail = false;
     await suite.app.toTab("actionOllamaHostUpdated");
-    await wait(800);
+    await untilModels("mock:latest");
 });
 
 test("deleting a running command's message leaves the run and the lock in place", async () => {
@@ -261,7 +275,7 @@ test("deleting a running command's message leaves the run and the lock in place"
     suite.backend.replies.push("answer after its question was deleted");
     await suite.app.type("/research orphan");
     await pressEnter();
-    await wait(1200);
+    await untilRunning();
     await deleteMessage("/research orphan");
     await wait(300);
     expect.soft(await suite.app.inputDisabled(), "the input stays locked").toBe(true);
@@ -276,10 +290,9 @@ test("deleting the reply in progress stops it", async () => {
     suite.backend.replies.push({thinking: "x", content: "never shown", pauseMs: 3000});
     await suite.app.type("to be stopped");
     await pressEnter();
-    await wait(900);
+    await untilThinking();
     await suite.app.click(await suite.app.node(byClass("delete-message"), "last"));
-    await wait(400);
-    expect.soft(await suite.app.inputDisabled(), "the input unlocks").toBe(false);
+    await expect.poll(() => suite.app.inputDisabled(), "the input unlocks").toBe(false);
     expect.soft((await suite.app.log()).at(-1)?.text).toBe("to be stopped");
 
     await wait(3200);
@@ -292,10 +305,10 @@ test("a run whose model was deleted meanwhile is answered by the selected one", 
     suite.backend.replies.push("answered by the selected model");
     await suite.app.type("/research deleted model");
     await pressEnter();
-    await wait(1200);
+    await untilRunning();
     suite.backend.models = ["mock2:latest", "mock3:latest"];
     await suite.app.toTab("actionOllamaHostUpdated");
-    await wait(600);
+    await untilModels("mock:latest", false);
     await suite.app.selectModel("mock2:latest");
     await waitFor(() => logHas("answered by the selected model"), "the selected model's answer", 12000);
     expect(suite.backend.lastChat.model).toBe("mock2:latest");
@@ -306,7 +319,7 @@ test("after deleting the model in use, picking another draws the line", async ()
     suite.backend.replies.push("on mock2");
     await suite.app.send("talk on mock2");
     await suite.app.click(await suite.app.node(byClass("delete-model")));
-    await wait(1200);
+    await untilModels("mock2:latest", false);
     await suite.app.selectModel("mock3:latest");
     expect((await suite.app.log()).at(-1)?.modelSwitch).toEqual({previousModel: "mock2:latest", model: "mock3:latest"});
     await restoreModels();
@@ -320,7 +333,8 @@ test("Enter twice while an unlisted command is looked up sends it once", async (
     await pressEnter();
     await wait(60);
     await pressEnter();
-    await wait(3000);
+    await waitFor(async () => /nosuch2 isn't available/.test((await lastMessage())?.text ?? ""), "the unknown command's notice", 9000);
+    await wait(1500);
     suite.backend.listingDelayMs = 0;
     expect((await suite.app.log()).filter((message) => /nosuch2 isn't available/.test(message.text))).toHaveLength(1);
     await suite.app.type("");
@@ -340,31 +354,30 @@ test("minimizing and restoring adds no style elements", async () => {
     expect(await styleCount()).toBe(before);
 });
 
+// A web page and a bare 404 read the same, so they aren't neighbours: the menu shows the last notice until the next arrives.
 const LISTING_ANSWERS: [ListingAnswer, RegExp, string][] = [
     ["plain500", /^No commands available: Agentic Signal answered HTTP 500\.$/, "a bare 500: reported as HTTP 500, not a wrong address"],
     ["html", /answered, but not as Agentic Signal's workflow API: check the port \(8001\)/, "a web page: wrong address"],
-    ["plain404", /answered, but not as Agentic Signal's workflow API/, "a bare 404 (Ollama's port): wrong address"],
     ["unauthorized", /doesn't recognize the token/, "Agentic Signal's own 401: the token message"],
+    ["plain404", /answered, but not as Agentic Signal's workflow API/, "a bare 404 (Ollama's port): wrong address"],
 ];
 
 for (const [answer, expected, name] of LISTING_ANSWERS) {
     test(`the command list, ${name}`, async () => {
         suite.backend.listing = answer;
         await suite.app.type("/", {escape: false});
-        await wait(900);
-
-        const notice = (await suite.app.texts(byClass("chat-input-suggestions-notice")))[0];
-
+        await expect.poll(async () => (await suite.app.texts(byClass("chat-input-suggestions-notice")))[0] ?? "").toMatch(expected);
         await suite.app.type("");
         suite.backend.listing = "commands";
-        expect(notice).toMatch(expected);
     });
 }
 
 test("without Agentic Signal, the system prompt is the user's prompt and the time note", async () => {
     await suite.app.removeStorage("agenticSignalUrl");
     await suite.app.toTab("actionAgenticSignalUpdated");
-    await wait(600);
+    await suite.app.type("/", {escape: false});
+    await expect.poll(() => suite.app.texts(byClass("chat-input-suggestion-value")), "the commands gone").toEqual([]);
+    await suite.app.type("");
     suite.backend.replies.push("plain");
     await suite.app.send("plain question");
     expect(systemPrompt().content).toBe(`Answer briefly.\n\n${TIME_NOTE}`);
@@ -378,9 +391,8 @@ test("the model's own system prompt: replaced by the user's Prompt, first withou
     expect.soft(systemPrompt().content).not.toContain("MODEL PERSONA");
 
     await suite.app.clickButton("Prompt");
-    await wait(400);
     await suite.app.clickButton("Clear");
-    await wait(400);
+    await expect.poll(async () => (await suite.app.box() as Record<string, unknown>).promptMessage, "the prompt cleared").toBe("");
     suite.backend.replies.push("no prompt");
     await suite.app.send("persona without prompt");
 

@@ -54,7 +54,6 @@ export class MockBackend {
     commands: WorkflowCommand[] = [{command: "research", description: "Researches a topic."}];
     listing: ListingAnswer = "commands";
     listingDelayMs = 0;
-    listingRequests = 0;
     jobResult = "Done.";
     slowJobChecks = 0;
     readonly chatBodies: OllamaChatBody[] = [];
@@ -114,9 +113,10 @@ export class MockBackend {
         }
 
         if (path === "/api/delete") {
-            const {model} = JSON.parse(body || "{}") as {model?: string};
+            // The ollama library sends the model as `name`, the API's older field.
+            const {model, name} = JSON.parse(body || "{}") as {model?: string; name?: string};
 
-            this.models = this.models.filter((name) => name !== model);
+            this.models = this.models.filter((listed) => listed !== (model ?? name));
 
             return json(200, {status: "success"});
         }
@@ -133,7 +133,6 @@ export class MockBackend {
         }
 
         if (path === "/workflows" || path === "/workflows/") {
-            this.listingRequests++;
             await wait(this.listingDelayMs);
 
             switch (this.listing) {

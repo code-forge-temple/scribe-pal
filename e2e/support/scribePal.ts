@@ -38,7 +38,7 @@ const FILE_INPUT = and(byTag("input"), (node) => attr(node, "type") === "file");
 const SET_SELECT_VALUE = "function (value) { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(this, value); "
     + "this.dispatchEvent(new Event('change', {bubbles: true})); }";
 
-const until = async (condition: () => Promise<boolean>, timeout = 8000) => {
+const until = async (condition: () => Promise<boolean>, timeout = 15000) => {
     for (let waited = 0; waited < timeout; waited += 200) {
         if (await condition()) return true;
 
@@ -48,7 +48,7 @@ const until = async (condition: () => Promise<boolean>, timeout = 8000) => {
     return condition();
 };
 
-export const waitFor = async (condition: () => Promise<boolean>, what: string, timeout = 8000) => {
+export const waitFor = async (condition: () => Promise<boolean>, what: string, timeout = 15000) => {
     if (!(await until(condition, timeout))) throw new Error(`Timed out after ${timeout} ms waiting for ${what}`);
 };
 
@@ -170,7 +170,7 @@ export class ScribePal {
         return findAll(root, test);
     }
 
-    async node (test: NodeTest, which: Which = "first", timeout = 5000) {
+    async node (test: NodeTest, which: Which = "first", timeout = 10000) {
         let found: DomNode | undefined;
 
         await until(async () => Boolean(found = pick(await this.nodes(test), which)), timeout);
@@ -190,7 +190,7 @@ export class ScribePal {
         return Promise.all((await this.nodes(test)).map((node) => this.textOf(node)));
     }
 
-    async withText (test: NodeTest, text: string | RegExp, which: Which = "first", timeout = 5000) {
+    async withText (test: NodeTest, text: string | RegExp, which: Which = "first", timeout = 10000) {
         const matches = async () => {
             const nodes = await this.nodes(test);
             const shown = await Promise.all(nodes.map((node) => this.textOf(node)));
