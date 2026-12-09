@@ -31,20 +31,6 @@
       "count": 1
     }
   },
-  "src/tab/components/ChatBox/components/ChatInput/ChatInput.tsx": {
-    "complexity": {
-      "count": 2
-    },
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    },
-    "sonarjs/expression-complexity": {
-      "count": 1
-    }
-  },
   "src/tab/components/ChatBox/components/ChatLog/ChatLog.tsx": {
     "complexity": {
       "count": 1

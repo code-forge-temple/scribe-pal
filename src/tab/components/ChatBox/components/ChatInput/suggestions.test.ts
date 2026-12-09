@@ -6,7 +6,7 @@
  ************************************************************************/
 
 import {describe, expect, it} from "vitest";
-import {matchingSuggestions} from "./suggestions";
+import {matchingSuggestions, menuContent} from "./suggestions";
 
 const OPTIONS = [{value: "@captured-text"}, {value: "@captured-image"}, {value: "@attached-files"}];
 
@@ -20,5 +20,19 @@ describe("the @ and / menus", () => {
         expect(matchingSuggestions(OPTIONS, "@im").map(({value}) => value)).toEqual(["@captured-image"]);
         expect(matchingSuggestions(OPTIONS, "@i").map(({value}) => value)).toEqual([]);
         expect(matchingSuggestions(OPTIONS, "@file").map(({value}) => value)).toEqual(["@attached-files"]);
+    });
+
+    it("open on the word before the caret: references after @, commands after a / that starts the message", () => {
+        const commands = [{value: "/research"}];
+
+        expect(menuContent("see @att", 8, commands)?.suggestions.map(({value}) => value)).toEqual(["@attached-files"]);
+        expect(menuContent("/re", 3, commands)?.suggestions).toEqual(commands);
+        expect(menuContent("hi /re", 6, commands), "a / later in the message").toBeNull();
+        expect(menuContent("hello", 5, commands)).toBeNull();
+    });
+
+    it("say why no command is listed", () => {
+        expect(menuContent("/", 1, [], "Agentic Signal isn't set up.")).toEqual({suggestions: [], notice: "Agentic Signal isn't set up."});
+        expect(menuContent("/", 1, [])).toBeNull();
     });
 });
