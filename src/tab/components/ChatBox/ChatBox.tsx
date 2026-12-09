@@ -716,7 +716,6 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
     const handleMinimize = () => { setIsMinimized(!isMinimized); };
     const handleExpand = () => {setIsExpanded(!isExpanded); };
 
-
     const fileInputRef = useRef<HTMLInputElement>(null);
 
     const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {

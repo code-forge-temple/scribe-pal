@@ -19,12 +19,14 @@ export function usePersistentState<T> (
     const [isLoaded, setIsLoaded] = useState(false);
 
     const loadState = useCallback(async () => {
-        const currentTab = await polyfillGetTabStorage(tabId);
-        const value = currentTab.chatBoxes[chatBoxId]?.[key] as T | undefined;
+        try {
+            const currentTab = await polyfillGetTabStorage(tabId);
+            const value = currentTab.chatBoxes[chatBoxId]?.[key] as T | undefined;
 
-        if (value !== undefined) {
-            setState(value);
-        }
+            if (value !== undefined) {
+                setState(value);
+            }
+        } catch { /* unreadable storage: keep the default, and keep saving what changes */ }
 
         setIsLoaded(true);
     }, [tabId, chatBoxId, key]);

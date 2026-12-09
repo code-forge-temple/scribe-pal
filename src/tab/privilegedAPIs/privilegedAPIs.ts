@@ -28,7 +28,7 @@ export const polyfillStorageLocalGet = async (key: string | string[]): Promise<R
     if (browser && browser.storage?.local?.get) {
         return await browser.storage.local.get(key);
     } else {
-        return new Promise((resolve) => {
+        return new Promise((resolve, reject) => {
             const listener = (event: MessageEvent<EventDataResponse>) => {
                 if(!isBrowserStorageLocalGetResponse(event.data)) return;
 
@@ -37,9 +37,7 @@ export const polyfillStorageLocalGet = async (key: string | string[]): Promise<R
                 if (refKey === key) {
                     window.removeEventListener("message", listener);
 
-                    void decrypt<Record<string, unknown>>(encryptedResponse).then(response => {
-                        resolve(response);
-                    });
+                    void decrypt<Record<string, unknown>>(encryptedResponse).then(resolve, reject);
                 }
             };
 
@@ -135,7 +133,7 @@ export const polyfillGetTabStorage = async (tabId: number): Promise<TabData> => 
     if (getManifestVersion() === 3) {
         return await getTabStorage(tabId);
     } else {
-        return new Promise((resolve) => {
+        return new Promise((resolve, reject) => {
             const listener = (event: MessageEvent<EventDataResponse>) => {
                 if(!isGetTabStorageResponse(event.data)) return;
 
@@ -143,9 +141,7 @@ export const polyfillGetTabStorage = async (tabId: number): Promise<TabData> => 
 
                 window.removeEventListener("message", listener);
 
-                void decrypt<TabData>(encryptedResponse).then(response => {
-                    resolve(response);
-                });
+                void decrypt<TabData>(encryptedResponse).then(resolve, reject);
             };
 
             window.addEventListener("message", listener);
@@ -188,7 +184,7 @@ export const polyfillRuntimeSendMessage = async <R = unknown>(payload: unknown):
     } else {
         const requestId = generateUniqueId();
 
-        return new Promise((resolve) => {
+        return new Promise((resolve, reject) => {
             const listener = (event: MessageEvent<EventDataResponse>) => {
                 if(!isBrowserRuntimeSendMessageResponse(event.data)) return;
 
@@ -197,9 +193,7 @@ export const polyfillRuntimeSendMessage = async <R = unknown>(payload: unknown):
                 if (refRequestId === requestId) {
                     window.removeEventListener("message", listener);
 
-                    void decrypt<R>(encryptedResponse).then(response => {
-                        resolve(response);
-                    });
+                    void decrypt<R>(encryptedResponse).then(resolve, reject);
                 }
             };
 

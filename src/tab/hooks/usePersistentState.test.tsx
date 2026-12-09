@@ -6,34 +6,55 @@
  ************************************************************************/
 // @vitest-environment jsdom
 
-import {describe, expect, it, vi} from "vitest";
-import {renderHook, waitFor} from "@testing-library/react";
+import {beforeEach, describe, expect, it, vi} from "vitest";
+import {act, renderHook, waitFor} from "@testing-library/react";
 import type {TabData} from "../utils/storageHelper";
 import {updateChatBoxStorage} from "../utils/tabStorage";
 import {usePersistentState} from "./usePersistentState";
 
-let finishLoading: (tab: TabData) => void = () => {};
+const loading = vi.hoisted(() => ({} as {finish: (tab: TabData) => void; fail: (error: Error) => void}));
 
 vi.mock("../privilegedAPIs/privilegedAPIs", () => ({
-    polyfillGetTabStorage: vi.fn(() => new Promise<TabData>((resolve) => { finishLoading = resolve; })),
+    polyfillGetTabStorage: vi.fn(() => new Promise<TabData>((resolve, reject) => {
+        loading.finish = resolve;
+        loading.fail = reject;
+    })),
 }));
 
 vi.mock("../utils/tabStorage", () => ({updateChatBoxStorage: vi.fn(async () => {})}));
 
+const written = () => {
+    const box: Record<string, unknown> = {};
+
+    for (const [, mutate] of vi.mocked(updateChatBoxStorage).mock.calls) mutate(box);
+
+    return box;
+};
+
 describe("a chat box's saved value", () => {
+    beforeEach(() => {
+        vi.mocked(updateChatBoxStorage).mockClear();
+    });
+
     it("isn't overwritten with the default while it loads", async () => {
         const {result} = renderHook(() => usePersistentState("promptMessage", "", {tabId: 1, chatBoxId: "a"}));
 
         expect(updateChatBoxStorage).not.toHaveBeenCalled();
 
-        finishLoading({chatBoxes: {a: {promptMessage: "Answer briefly."}}});
+        loading.finish({chatBoxes: {a: {promptMessage: "Answer briefly."}}});
 
         await waitFor(() => expect(result.current[0]).toBe("Answer briefly."));
+        expect(written()).toEqual({promptMessage: "Answer briefly."});
+    });
 
-        const written: Record<string, unknown> = {};
+    it("keeps the default when storage can't be read, and still saves what changes", async () => {
+        const {result} = renderHook(() => usePersistentState("promptMessage", "", {tabId: 1, chatBoxId: "a"}));
 
-        for (const [, mutate] of vi.mocked(updateChatBoxStorage).mock.calls) mutate(written);
+        loading.fail(new Error("decrypt failed"));
 
-        expect(written).toEqual({promptMessage: "Answer briefly."});
+        await waitFor(() => expect(result.current[2]).toBe(true));
+        act(() => result.current[1]("Be brief."));
+
+        await waitFor(() => expect(written()).toEqual({promptMessage: "Be brief."}));
     });
 });

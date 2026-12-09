@@ -5,7 +5,7 @@
  *    See the LICENSE file in the project root for more information.    *
  ************************************************************************/
 
-import {useState, useEffect, useCallback} from 'react';
+import {useState, useEffect, useCallback, useRef} from 'react';
 import {EXTENSION_NAME} from '../../common/constants';
 import {AttachedFile, ChatBoxIds, ChatMessage, CommandCall, CommandResults, CommandRun} from '../utils/types';
 import {generateUniqueId} from '../utils/utils';
@@ -41,25 +41,41 @@ const isExistingChatLogParams = (params: UpdateChatLogParams): params is Existin
 export const useChatLog = ({tabId, chatBoxId}: ChatBoxIds) => {
     const [chatLog, setChatLogState] = useState<ChatMessage[]>([]);
     const [isLoaded, setIsLoaded] = useState(false);
-
-    useEffect(() => {
-        void (async () => {
-            const currentTab = await polyfillGetTabStorage(tabId);
-            const storedLog = currentTab.chatBoxes?.[chatBoxId]?.[CHAT_LOG_STORAGE_KEY] as ChatMessage[] | undefined;
-
-            if (storedLog !== undefined) {
-                setChatLogState(storedLog);
-            }
-
-            setIsLoaded(true);
-        })();
-    }, [tabId, chatBoxId]);
+    // Until the stored log is in, the log in memory lacks it, and writing that would replace it.
+    const loaded = useRef(false);
 
     const persistChatLog = useCallback((log: ChatMessage[]) => {
+        if (!loaded.current) return;
+
         void updateChatBoxStorage({tabId, chatBoxId}, (chatBoxStorage) => {
             chatBoxStorage[CHAT_LOG_STORAGE_KEY] = log;
         });
     }, [tabId, chatBoxId]);
+
+    useEffect(() => {
+        void (async () => {
+            try {
+                const currentTab = await polyfillGetTabStorage(tabId);
+                const storedLog = currentTab.chatBoxes?.[chatBoxId]?.[CHAT_LOG_STORAGE_KEY] as ChatMessage[] | undefined;
+
+                loaded.current = true;
+
+                // What arrived while it loaded (a notice, say) follows the stored messages.
+                setChatLogState((added) => {
+                    const merged = [...(storedLog ?? []), ...added];
+
+                    if (added.length) persistChatLog(merged);
+
+                    return merged;
+                });
+            } catch {
+                // Unreadable storage: start empty, and keep saving what comes.
+                loaded.current = true;
+            }
+
+            setIsLoaded(true);
+        })();
+    }, [tabId, chatBoxId, persistChatLog]);
 
     function updateChatLog (params: NewChatLogParams, persist?: boolean): string;
     function updateChatLog (params: ExistingChatLogParams, persist?: boolean): undefined;
