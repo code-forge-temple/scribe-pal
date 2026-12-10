@@ -7,25 +7,11 @@
 
 import React, {useRef, useEffect, useState, useCallback} from "react";
 import {usePersistentState, useDraggablePosition, useGlobalStorage} from "../../hooks";
-import {AttachedFile, ChatBoxIds, ChatDialog, ChatMessage, CommandCall, CommandMessageData, CommandResults, CommandRun, ContextUsage, Message} from "../../utils/types";
-import {DEFAULT_CONTEXT_WINDOW, LLM_SETTINGS_STORAGE_KEY, LlmSettingsMap, getModelSettings, withoutModelSettings} from "../../utils/llmSettings";
-import {MODEL_CONTEXT_STORAGE_KEY, ModelContextMap, resolveContextLimit} from "../../utils/modelContext";
-import {AgenticSignalCommand, CommandErrorResponse, CommandJobResponse} from "../../services/agenticSignalService/types";
-import {
-    buildCommandBody,
-    chatCommandsPrompt,
-    commandFailureText,
-    commandInterruptedText,
-    commandLostText,
-    commandReplySystemPrompt,
-    commandResultsLabel,
-    commandResultsMessage,
-    commandRunningText,
-    commandUnavailableText,
-    formatCommandResult,
-    isEmptyCommandResult,
-    parseCommandMessage
-} from "../../utils/agenticSignal";
+import {AttachedFile, ChatBoxIds, ChatDialog, ChatMessage, ContextUsage} from "../../utils/types";
+import {LLM_SETTINGS_STORAGE_KEY, LlmSettingsMap, withoutModelSettings} from "../../utils/llmSettings";
+import {MODEL_CONTEXT_STORAGE_KEY, ModelContextMap} from "../../utils/modelContext";
+import {AgenticSignalCommand} from "../../services/agenticSignalService/types";
+import {buildCommandBody, chatCommandsPrompt, commandUnavailableText, parseCommandMessage} from "../../utils/agenticSignal";
 import {MESSAGE_TIME_NOTE} from "../../utils/messageTime";
 import {rewoundTo, withModelSwitch, withoutStraySwitches} from "../../utils/modelSwitch";
 import {EXTENSION_NAME, MESSAGE_TYPES} from "../../../common/constants";
@@ -39,29 +25,21 @@ import {prefixChatBoxId} from "../../utils/utils";
 import {attachmentsFor, latestSentFiles} from "../../utils/attachedFiles";
 import {useAttachedFiles} from "../../hooks/useAttachedFiles";
 import {useTheme} from "../../hooks/useTheme";
-import {polyfillRuntimeSendMessage, polyfillRuntimeConnect} from "../../privilegedAPIs/privilegedAPIs";
+import {polyfillRuntimeSendMessage} from "../../privilegedAPIs/privilegedAPIs";
 import {removeChatBoxStorage} from "../../utils/tabStorage";
 import {onChatsVisibility} from "../../utils/chatVisibility";
 import styles from "./ChatBox.scss?inline";
 import {withShadowStyles} from "../../utils/withShadowStyles";
 import {ATTACHED_TAG} from "../../utils/constants";
-import {formatMessage, ROLE, stamped, systemMessage, toConversation} from "./conversation";
+import {formatMessage, ROLE, systemMessage, toConversation} from "./conversation";
 import {useCommandList} from "./hooks/useCommandList";
 import {useModelList} from "./hooks/useModelList";
+import {useCommandRuns} from "./hooks/useCommandRuns";
+import {streamReply} from "./replyStream";
+import type {ChatSession, ChatState} from "./session";
 import {useRuntimeMessage} from "../../hooks/useRuntimeMessage";
 import {ChatBoxDialogs} from "./components/ChatBoxDialogs";
 import {CaptureDraft, ChatBoxTools} from "./components/ChatBoxTools";
-
-const NO_ANSWER: CommandErrorResponse = {success: false, code: "no_answer", error: "The extension's background script didn't answer."};
-
-const askAgenticSignal = (payload: CommandMessageData[keyof CommandMessageData]): Promise<CommandJobResponse> =>
-    polyfillRuntimeSendMessage<CommandJobResponse | undefined>(payload)
-        .then((response) => response ?? NO_ANSWER)
-        .catch(() => NO_ANSWER);
-
-const cancelJob = (job: string) => {
-    void polyfillRuntimeSendMessage({type: MESSAGE_TYPES.CANCEL_COMMAND, job});
-};
 
 type ChatBoxProps = ChatBoxIds & {
     onRemove: () => void;
@@ -112,10 +90,8 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
     });
     const {commands, notice: commandsNoticeText, suggestions: commandSuggestions, names: commandNames, fetchCommands} = useCommandList(message);
 
-    // Keyed by the reply's message id; a run is cancelled by removing it from here.
-    const commandRuns = useRef(new Map<string, {job?: string; timer?: ReturnType<typeof setTimeout>}>());
-    // A run's polling outlives the render that started it, so it reads the state from here.
-    const latest = useRef({chatLog, selectedModel, models, llmSettingsMap, modelContextMap, promptMessage});
+    // A reply or a run lands renders after it began, so it reads the state from here.
+    const latest = useRef<ChatState>({chatLog, selectedModel, models, llmSettingsMap, modelContextMap, promptMessage});
     const pendingReplyId = useRef<string | undefined>(undefined);
     // A command missing from the list is looked up again before it's sent: a second click meanwhile mustn't send it twice.
     const isSending = useRef(false);
@@ -127,6 +103,12 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
     if (selectedModel) {
         lastModel.current = selectedModel;
     }
+
+    const session: ChatSession = {latest, pendingReplyId, setChatLog, setIsLLMResponding, setMessage, setContextUsage};
+    const {startCommandRun, cancelCommandRun, cancelAllCommandRuns} = useCommandRuns(
+        session,
+        isChatLogLoaded && isSelectedModelLoaded && isPromptMessageLoaded
+    );
 
     const updateTheme = useTheme(boxRef);
 
@@ -148,228 +130,6 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
 
     useKeepInViewport({ref: boxRef, position, setPosition, isVisible, triggerCheck: isExpanded});
     useContainedWheel(boxRef);
-
-    const streamReply = (
-        conversation: Message[],
-        pendingMessageId: string,
-        {clearInput, model = latest.current.selectedModel, keepModelSystem = false}: {clearInput: boolean; model?: string; keepModelSystem?: boolean}
-    ) => {
-        const {think, temperature, contextWindow} = getModelSettings(latest.current.llmSettingsMap, model);
-
-        pendingReplyId.current = pendingMessageId;
-
-        // The port closing before a final chunk is a silent failure otherwise — the service
-        // worker being torn down mid-request (a slow model load will do it) looks identical
-        // to the model simply never answering.
-        let settled = false;
-
-        polyfillRuntimeConnect({
-            name: MESSAGE_TYPES.FETCH_AI_RESPONSE,
-            data: {
-                type: MESSAGE_TYPES.FETCH_AI_RESPONSE,
-                messages: conversation,
-                model,
-                ...(think !== undefined ? {think} : {}),
-                ...(temperature !== undefined ? {temperature} : {}),
-                ...(contextWindow !== undefined ? {contextWindow} : {}),
-                ...(keepModelSystem ? {keepModelSystem} : {}),
-            },
-            onMessage: (response) => {
-                if ("error" in response) {
-                    settled = true;
-
-                    setChatLog({
-                        text: `${EXTENSION_NAME}: Sorry, there was an error: ${response.error}`,
-                        messageId: pendingMessageId,
-                    });
-                    setIsLLMResponding(false);
-                } else {
-                    setChatLog({text: response.reply, thinking: response.thinking, messageId: pendingMessageId}, response.final === true);
-
-                    if (response.final) {
-                        settled = true;
-
-                        setIsLLMResponding(false);
-
-                        if (response.promptEvalCount !== undefined || response.evalCount !== undefined) {
-                            setContextUsage({
-                                model,
-                                promptTokens: response.promptEvalCount ?? 0,
-                                replyTokens: response.evalCount ?? 0
-                            });
-                        } else {
-                            setContextUsage({model: "", promptTokens: 0, replyTokens: 0});
-                        }
-                    }
-                }
-
-                if (clearInput) {
-                    setMessage("");
-                }
-            },
-            onDisconnect: () => {
-                if (settled) return;
-
-                setChatLog({
-                    text: `${EXTENSION_NAME}: The connection closed before a response arrived.`
-                        + " A slow model load can outlast the service worker — try again, or lower the model's context size.",
-                    messageId: pendingMessageId,
-                });
-                setIsLLMResponding(false);
-            },
-        });
-    };
-
-    const replyToCommand = (messageId: string, run: CommandRun, commandResults: CommandResults) => {
-        const {chatLog, promptMessage} = latest.current;
-        const index = chatLog.findIndex((msg) => msg.id === messageId);
-
-        streamReply([
-            ...systemMessage(commandReplySystemPrompt(run), promptMessage, MESSAGE_TIME_NOTE),
-            ...toConversation(index === -1 ? chatLog : chatLog.slice(0, index)),
-            {role: ROLE.USER, content: stamped(commandResults.content, commandResults.receivedAt)}
-        ], messageId, {clearInput: false, model: modelFor(run)});
-    };
-
-    const modelFor = (run: CommandRun) => {
-        const {models, selectedModel} = latest.current;
-
-        return run.model && (!models.length || models.some(({name}) => name === run.model)) ? run.model : selectedModel;
-    };
-
-    const answerFromResult = (messageId: string, run: CommandRun, result: unknown) => {
-        const {llmSettingsMap, modelContextMap} = latest.current;
-        const model = modelFor(run);
-        const finishedRun: CommandRun = {command: run.command, description: run.description, request: run.request, model};
-
-        if (isEmptyCommandResult(result) || !model) {
-            setChatLog({
-                text: `${EXTENSION_NAME}: ${isEmptyCommandResult(result) ? `/${run.command} finished without a result.` : formatCommandResult(result)}`,
-                messageId,
-                commandRun: finishedRun
-            });
-            setIsLLMResponding(false);
-
-            return;
-        }
-
-        const {limit} = resolveContextLimit(model, getModelSettings(llmSettingsMap, model), modelContextMap[model]);
-        const commandResults: CommandResults = {
-            label: commandResultsLabel(run.command),
-            content: commandResultsMessage(run.command, run.request, result, limit ?? DEFAULT_CONTEXT_WINDOW),
-            receivedAt: Date.now()
-        };
-
-        setChatLog({text: `${EXTENSION_NAME}: `, messageId, loading: true, commandRun: finishedRun, commandResults});
-
-        replyToCommand(messageId, finishedRun, commandResults);
-    };
-
-    const followCommandRun = (messageId: string, run: CommandRun, response: CommandJobResponse) => {
-        const active = commandRuns.current.get(messageId);
-
-        if (!active) {
-            if (response.success && response.status === "running") {
-                cancelJob(response.job);
-            }
-
-            return;
-        }
-
-        if (response.success && response.status === "running") {
-            if (active.job !== response.job) {
-                active.job = response.job;
-
-                setChatLog({
-                    text: `${EXTENSION_NAME}: ${commandRunningText(run.command)}`,
-                    messageId,
-                    loading: true,
-                    commandRun: {...run, job: response.job}
-                });
-            }
-
-            active.timer = setTimeout(() => {
-                void askAgenticSignal({type: MESSAGE_TYPES.CHECK_COMMAND, job: response.job})
-                    .then((checked) => followCommandRun(messageId, run, checked));
-            }, response.retryAfter * 1000);
-
-            return;
-        }
-
-        commandRuns.current.delete(messageId);
-
-        if (!response.success) {
-            setChatLog({
-                text: `${EXTENSION_NAME}: ${response.code === "not_found" && active.job ? commandLostText(run.command) : commandFailureText(run.command, response)}`,
-                messageId
-            });
-            setIsLLMResponding(false);
-
-            return;
-        }
-
-        answerFromResult(messageId, run, response.result);
-    };
-
-    const startCommandRun = async ({name, description, body}: CommandCall, request: string, clearInput: boolean) => {
-        const run: CommandRun = {command: name, description, request, model: selectedModel};
-        const pendingMessageId = setChatLog({
-            text: `${EXTENSION_NAME}: ${commandRunningText(name)}`,
-            sender: EXTENSION_NAME,
-            loading: true,
-            commandRun: run
-        });
-
-        commandRuns.current.set(pendingMessageId, {});
-        pendingReplyId.current = pendingMessageId;
-
-        const response = await askAgenticSignal({type: MESSAGE_TYPES.START_COMMAND, command: name, body});
-
-        if (clearInput) {
-            setMessage("");
-        }
-
-        followCommandRun(pendingMessageId, run, response);
-    };
-
-    const cancelCommandRun = (messageId: string): boolean => {
-        const active = commandRuns.current.get(messageId);
-
-        if (!active) return false;
-
-        commandRuns.current.delete(messageId);
-        clearTimeout(active.timer);
-
-        if (active.job) {
-            cancelJob(active.job);
-        }
-
-        return true;
-    };
-
-    // Polling lives here, not in the service worker: Chrome stops a worker whose own timers are its only activity.
-    useEffect(() => {
-        if (!isChatLogLoaded || !isSelectedModelLoaded || !isPromptMessageLoaded) return;
-
-        for (const msg of chatLog) {
-            if (!msg.loading || !msg.commandRun) continue;
-
-            setIsLLMResponding(true);
-
-            if (msg.commandResults) {
-                replyToCommand(msg.id, msg.commandRun, msg.commandResults);
-            } else if (msg.commandRun.job) {
-                commandRuns.current.set(msg.id, {job: msg.commandRun.job});
-                pendingReplyId.current = msg.id;
-
-                followCommandRun(msg.id, msg.commandRun, {success: true, status: "running", job: msg.commandRun.job, retryAfter: 0});
-            } else {
-                setChatLog({text: `${EXTENSION_NAME}: ${commandInterruptedText(msg.commandRun.command)}`, messageId: msg.id});
-                setIsLLMResponding(false);
-            }
-        }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [isChatLogLoaded, isSelectedModelLoaded, isPromptMessageLoaded]);
 
     // Shared by send and re-send: `history` is the log before the user message.
     const respond = (
@@ -418,7 +178,7 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
 
         // A request that brings a system message loses the model's own (its Modelfile SYSTEM). The user's Prompt has
         // always replaced it; ScribePal's notes alone mustn't.
-        streamReply([
+        streamReply(session, [
             ...systemMessage(promptMessage, commands.length ? chatCommandsPrompt(commands) : "", MESSAGE_TIME_NOTE),
             ...toConversation([...history, {sender: ROLE.USER, text: userMessage.text, sentAt, attachments: userMessage.attachments}])
         ], pendingMessageId, {clearInput, keepModelSystem: !promptMessage.trim()});
@@ -537,10 +297,7 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
     };
 
     const handleClose = () => {
-        for (const messageId of [...commandRuns.current.keys()]) {
-            cancelCommandRun(messageId);
-        }
-
+        cancelAllCommandRuns();
         releaseAllFiles();
         void removeChatBoxStorage({tabId, chatBoxId});
         onRemove();
