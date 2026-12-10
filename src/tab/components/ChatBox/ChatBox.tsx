@@ -7,13 +7,10 @@
 
 import React, {useRef, useEffect, useState, useCallback} from "react";
 import {usePersistentState, useDraggablePosition, useGlobalStorage} from "../../hooks";
-import {AttachedFile, ChatBoxIds, ChatDialog, ChatMessage, ContextUsage} from "../../utils/types";
+import {AttachedFile, ChatBoxIds, ChatDialog, ContextUsage} from "../../utils/types";
 import {LLM_SETTINGS_STORAGE_KEY, LlmSettingsMap, withoutModelSettings} from "../../utils/llmSettings";
 import {MODEL_CONTEXT_STORAGE_KEY, ModelContextMap} from "../../utils/modelContext";
-import {AgenticSignalCommand} from "../../services/agenticSignalService/types";
-import {buildCommandBody, chatCommandsPrompt, commandUnavailableText, parseCommandMessage} from "../../utils/agenticSignal";
-import {MESSAGE_TIME_NOTE} from "../../utils/messageTime";
-import {rewoundTo, withModelSwitch, withoutStraySwitches} from "../../utils/modelSwitch";
+import {withModelSwitch, withoutStraySwitches} from "../../utils/modelSwitch";
 import {EXTENSION_NAME, MESSAGE_TYPES} from "../../../common/constants";
 import {ChatInput} from "./components/ChatInput";
 import {ChatLog} from "./components/ChatLog";
@@ -22,7 +19,7 @@ import {useChatLog} from "../../hooks/useChatLog";
 import {useKeepInViewport} from "../../hooks/useKeepInViewport";
 import {useContainedWheel} from "../../hooks/useContainedWheel";
 import {prefixChatBoxId} from "../../utils/utils";
-import {attachmentsFor, latestSentFiles} from "../../utils/attachedFiles";
+import {latestSentFiles} from "../../utils/attachedFiles";
 import {useAttachedFiles} from "../../hooks/useAttachedFiles";
 import {useTheme} from "../../hooks/useTheme";
 import {polyfillRuntimeSendMessage} from "../../privilegedAPIs/privilegedAPIs";
@@ -31,12 +28,12 @@ import {onChatsVisibility} from "../../utils/chatVisibility";
 import styles from "./ChatBox.scss?inline";
 import {withShadowStyles} from "../../utils/withShadowStyles";
 import {ATTACHED_TAG} from "../../utils/constants";
-import {formatMessage, ROLE, systemMessage, toConversation} from "./conversation";
+import {ROLE} from "./conversation";
 import {useCommandList} from "./hooks/useCommandList";
 import {useModelList} from "./hooks/useModelList";
 import {useCommandRuns} from "./hooks/useCommandRuns";
-import {streamReply} from "./replyStream";
 import type {ChatSession, ChatState} from "./session";
+import {respondTo, SendContext, sendChat} from "./sendChat";
 import {useRuntimeMessage} from "../../hooks/useRuntimeMessage";
 import {ChatBoxDialogs} from "./components/ChatBoxDialogs";
 import {CaptureDraft, ChatBoxTools} from "./components/ChatBoxTools";
@@ -131,111 +128,19 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
     useKeepInViewport({ref: boxRef, position, setPosition, isVisible, triggerCheck: isExpanded});
     useContainedWheel(boxRef);
 
-    // Shared by send and re-send: `history` is the log before the user message.
-    const respond = (
-        history: ChatMessage[],
-        userMessage: Pick<ChatMessage, "text" | "command" | "attachments">,
-        {resendIndex, clearInput}: {resendIndex?: number; clearInput: boolean}
-    ) => {
-        const isResend = resendIndex !== undefined;
-        const sentAt = Date.now();
-
-        if (!isResend) {
-            setChatLog({text: userMessage.text, sender: ROLE.USER, command: userMessage.command, sentAt, attachments: userMessage.attachments});
-        }
-
-        if (!userMessage.command && !selectedModel) {
-            setChatLog({
-                text: `${EXTENSION_NAME}: Please select a model before ${isResend ? "resending" : "sending"} a message.`,
-                sender: EXTENSION_NAME
-            });
-
-            return;
-        }
-
-        if (isResend) {
-            for (let i = chatLog.length - 1; i > resendIndex; i--) {
-                cancelCommandRun(chatLog[i].id);
-            }
-
-            releaseFilesOf(chatLog.slice(resendIndex + 1), chatLog.slice(0, resendIndex + 1));
-            editChatLog((log) => rewoundTo(log, chatLog[resendIndex].id, selectedModel, sentAt));
-        }
-
-        setIsLLMResponding(true);
-
-        if (userMessage.command) {
-            void startCommandRun(userMessage.command, parseCommandMessage(userMessage.text)?.text ?? "", clearInput);
-
-            return;
-        }
-
-        const pendingMessageId = setChatLog({
-            text: `${EXTENSION_NAME}: `,
-            sender: EXTENSION_NAME,
-            loading: true
-        });
-
-        // A request that brings a system message loses the model's own (its Modelfile SYSTEM). The user's Prompt has
-        // always replaced it; ScribePal's notes alone mustn't.
-        streamReply(session, [
-            ...systemMessage(promptMessage, commands.length ? chatCommandsPrompt(commands) : "", MESSAGE_TIME_NOTE),
-            ...toConversation([...history, {sender: ROLE.USER, text: userMessage.text, sentAt, attachments: userMessage.attachments}])
-        ], pendingMessageId, {clearInput, keepModelSystem: !promptMessage.trim()});
+    const sendContext: SendContext = {
+        ...session,
+        commands,
+        fetchCommands,
+        capturedText,
+        capturedImage,
+        editChatLog,
+        releaseFilesOf,
+        startCommandRun,
+        cancelCommandRun,
+        isSending,
     };
-
-    const send = async (text: string, fromInput: boolean, files: AttachedFile[] = attachedFiles) => {
-        if (text.trim() === "" || isSending.current) return;
-
-        isSending.current = true;
-
-        try {
-            await sendNow(text, fromInput, files);
-        } finally {
-            isSending.current = false;
-        }
-    };
-
-    const sendNow = async (text: string, fromInput: boolean, files: AttachedFile[]) => {
-        const commandMessage = parseCommandMessage(text);
-
-        if (commandMessage) {
-            const findListed = (list: AgenticSignalCommand[]) => list.find(({command}) => command === commandMessage.command);
-            const listed = findListed(commands);
-            // Refetched once: the list may predate the workflow being switched on.
-            const response = listed ? undefined : await fetchCommands();
-            const command = listed ?? (response?.success ? findListed(response.commands) : undefined);
-
-            if (command) {
-                respond(chatLog, {
-                    text,
-                    command: {
-                        name: command.command,
-                        description: command.description,
-                        body: buildCommandBody(commandMessage.text, {capturedText, capturedImage, attachedFiles: files})
-                    },
-                    attachments: attachmentsFor(text, files)
-                }, {clearInput: fromInput});
-
-                return;
-            }
-
-            // Without Agentic Signal set up, "/..." is an ordinary message.
-            if (response && !(response.success === false && response.code === "not_configured")) {
-                setChatLog({
-                    text: `${EXTENSION_NAME}: ${commandUnavailableText(commandMessage.command, response.success ? undefined : response.error)}`,
-                    sender: EXTENSION_NAME
-                });
-
-                return;
-            }
-        }
-
-        respond(chatLog, {
-            text: formatMessage(text, {capturedText, capturedImage}),
-            attachments: attachmentsFor(text, files)
-        }, {clearInput: fromInput});
-    };
+    const send = (text: string, fromInput: boolean, files: AttachedFile[] = attachedFiles) => sendChat(sendContext, text, fromInput, files);
 
     const handleSend = () => { void send(message, true); };
 
@@ -263,7 +168,7 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
 
         if (!msg || msg.sender !== ROLE.USER || isLLMResponding) return;
 
-        respond(chatLog.slice(0, messageIndex), msg, {resendIndex: messageIndex, clearInput: false});
+        respondTo(sendContext, chatLog.slice(0, messageIndex), msg, {resendIndex: messageIndex, clearInput: false});
     };
 
     // Only a switch from a model the conversation was on: the header also picks the default model while none is selected.

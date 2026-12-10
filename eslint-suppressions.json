@@ -18,9 +18,6 @@
     }
   },
   "src/tab/components/ChatBox/ChatBox.tsx": {
-    "complexity": {
-      "count": 2
-    },
     "max-lines-per-function": {
       "count": 1
     }
