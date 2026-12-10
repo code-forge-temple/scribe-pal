@@ -26,9 +26,6 @@
     },
     "max-lines-per-function": {
       "count": 1
-    },
-    "max-nested-callbacks": {
-      "count": 1
     }
   },
   "src/tab/components/ChatBox/components/ChatLog/ChatLog.tsx": {

@@ -5,13 +5,12 @@
  *    See the LICENSE file in the project root for more information.    *
  ************************************************************************/
 
-import React, {useRef, useEffect, useState, useCallback, useMemo} from "react";
+import React, {useRef, useEffect, useState, useCallback} from "react";
 import {usePersistentState, useDraggablePosition, useGlobalStorage} from "../../hooks";
 import {AttachedFile, ChatBoxIds, ChatDialog, ChatMessage, CommandCall, CommandMessageData, CommandResults, CommandRun, ContextUsage, Message} from "../../utils/types";
-import {DeleteModelResponse, FetchModelsResponse, LlmModel} from "../../services/ollamaService/types";
 import {DEFAULT_CONTEXT_WINDOW, LLM_SETTINGS_STORAGE_KEY, LlmSettingsMap, getModelSettings, withoutModelSettings} from "../../utils/llmSettings";
 import {MODEL_CONTEXT_STORAGE_KEY, ModelContextMap, resolveContextLimit} from "../../utils/modelContext";
-import {AgenticSignalCommand, CommandErrorResponse, CommandJobResponse, FetchCommandsResponse} from "../../services/agenticSignalService/types";
+import {AgenticSignalCommand, CommandErrorResponse, CommandJobResponse} from "../../services/agenticSignalService/types";
 import {
     buildCommandBody,
     chatCommandsPrompt,
@@ -23,8 +22,6 @@ import {
     commandResultsMessage,
     commandRunningText,
     commandUnavailableText,
-    commandsNotice,
-    COMMANDS_CHECKING,
     formatCommandResult,
     isEmptyCommandResult,
     parseCommandMessage
@@ -45,11 +42,13 @@ import {useTheme} from "../../hooks/useTheme";
 import {polyfillRuntimeSendMessage, polyfillRuntimeConnect} from "../../privilegedAPIs/privilegedAPIs";
 import {removeChatBoxStorage} from "../../utils/tabStorage";
 import {onChatsVisibility} from "../../utils/chatVisibility";
-import {browser} from "../../../common/browser";
 import styles from "./ChatBox.scss?inline";
 import {withShadowStyles} from "../../utils/withShadowStyles";
 import {ATTACHED_TAG} from "../../utils/constants";
 import {formatMessage, ROLE, stamped, systemMessage, toConversation} from "./conversation";
+import {useCommandList} from "./hooks/useCommandList";
+import {useModelList} from "./hooks/useModelList";
+import {useRuntimeMessage} from "../../hooks/useRuntimeMessage";
 import {ChatBoxDialogs} from "./components/ChatBoxDialogs";
 import {CaptureDraft, ChatBoxTools} from "./components/ChatBoxTools";
 
@@ -81,10 +80,6 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
     const [message, setMessage] = usePersistentState<string>("chatBoxMessage", "", {tabId, chatBoxId});
     const {chatLog, setChatLog, editChatLog, isLoaded: isChatLogLoaded} = useChatLog({tabId, chatBoxId});
     const [selectedModel, setSelectedModel, isSelectedModelLoaded] = usePersistentState<string>("chatBoxSelectedModel", "", {tabId, chatBoxId});
-    const [models, setModels] = useState<LlmModel[]>([]);
-    const [commands, setCommands] = useState<AgenticSignalCommand[]>([]);
-    // Until the first answer; later fetches keep showing the last one until theirs arrives.
-    const [commandsNoticeText, setCommandsNoticeText] = useState<string | undefined>(COMMANDS_CHECKING);
     const [isMinimized, setIsMinimized] = usePersistentState<boolean>("chatBoxMinimized", false, {tabId, chatBoxId});
     const [isExpanded, setIsExpanded] = usePersistentState<boolean>("chatBoxExpanded", false, {tabId, chatBoxId});
     const [isLLMResponding, setIsLLMResponding] = useState<boolean>(false);
@@ -100,16 +95,22 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
         setOpenDialog(dialog);
     };
 
-    const {attachedFiles, attach, replaceAttachedFiles, releaseFilesOf, releaseAllFiles} = useAttachedFiles(
-        {tabId, chatBoxId},
-        chatLog,
-        (text) => setChatLog({text: `${EXTENSION_NAME}: ${text}`, sender: EXTENSION_NAME})
-    );
+    const notify = (text: string) => setChatLog({text: `${EXTENSION_NAME}: ${text}`, sender: EXTENSION_NAME});
+
+    const {attachedFiles, attach, replaceAttachedFiles, releaseFilesOf, releaseAllFiles} = useAttachedFiles({tabId, chatBoxId}, chatLog, notify);
     const [contextUsage, setContextUsage] = usePersistentState<ContextUsage>("chatBoxContextUsage", {model: "", promptTokens: 0, replyTokens: 0}, {tabId, chatBoxId});
     const [viewedAttachment, setViewedAttachment] = useState<{files: AttachedFile[]; index: number} | null>(null);
 
     const [llmSettingsMap, setLlmSettingsMap] = useGlobalStorage<LlmSettingsMap>(LLM_SETTINGS_STORAGE_KEY, {});
     const [modelContextMap] = useGlobalStorage<ModelContextMap>(MODEL_CONTEXT_STORAGE_KEY, {});
+    const {models, fetchModels, pollForNewModel, deleteModel} = useModelList({
+        notify,
+        onDeleted: (modelName) => {
+            void setLlmSettingsMap((current) => withoutModelSettings(current, modelName));
+            setSelectedModel("");
+        },
+    });
+    const {commands, notice: commandsNoticeText, suggestions: commandSuggestions, names: commandNames, fetchCommands} = useCommandList(message);
 
     // Keyed by the reply's message id; a run is cancelled by removing it from here.
     const commandRuns = useRef(new Map<string, {job?: string; timer?: ReturnType<typeof setTimeout>}>());
@@ -129,69 +130,6 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
 
     const updateTheme = useTheme(boxRef);
 
-    const fetchModels = useCallback(() => {
-        void polyfillRuntimeSendMessage<FetchModelsResponse | undefined>({type: MESSAGE_TYPES.FETCH_MODELS}).then((response) => {
-            if (response?.success) {
-                setModels(response.models);
-            } else {
-                setChatLog({
-                    text: `${EXTENSION_NAME}: ${response?.error
-                        ? "Error fetching models: " + response.error
-                        : "No models received from service worker."
-                    }`,
-                    sender: EXTENSION_NAME
-                });
-
-                setModels([]);
-            }
-        });
-    }, [setModels, setChatLog]);
-
-    const fetchCommands = useCallback(async () => {
-        const response = await polyfillRuntimeSendMessage<FetchCommandsResponse | undefined>({type: MESSAGE_TYPES.FETCH_COMMANDS})
-            .catch(() => undefined);
-
-        setCommands(response?.success ? response.commands : []);
-        setCommandsNoticeText(commandsNotice(response));
-
-        return response;
-    }, [setCommands]);
-
-    const commandSuggestions = useMemo(
-        () => commands.map(({command, description}) => ({value: `/${command}`, description})),
-        [commands]
-    );
-    const commandNames = useMemo(() => commands.map(({command}) => command), [commands]);
-
-    const pollForNewModel = useCallback((targetModel: string) => {
-        const intervalId = setInterval(() => {
-            void polyfillRuntimeSendMessage<FetchModelsResponse | undefined>({type: MESSAGE_TYPES.FETCH_MODELS}).then((response) => {
-                if (response?.success) {
-                    setModels(response.models);
-
-                    if (response.models.some((model) => model.name.startsWith(targetModel))) {
-                        clearInterval(intervalId);
-                    }
-                }
-            });
-        }, 2000);
-    }, [setModels]);
-
-    useEffect(() => {
-        fetchModels();
-        void fetchCommands();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
-
-    // Commands come and go as workflows are switched on and off in Agentic Signal.
-    const startsWithCommand = /^\s*\//.test(message);
-
-    useEffect(() => {
-        if (startsWithCommand) {
-            void fetchCommands();
-        }
-    }, [startsWithCommand, fetchCommands]);
-
     useEffect(() => {
         requestAnimationFrame(() => {
             setIsVisible(true);
@@ -202,24 +140,9 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
         return handleDrag(boxRef);
     }, [handleDrag]);
 
-    useEffect(() => {
-        const listener = (message: any) => {
-            if (message.type === MESSAGE_TYPES.ACTION_OLLAMA_HOST_UPDATED) {
-                fetchModels();
-            } else if (message.type === MESSAGE_TYPES.ACTION_AGENTIC_SIGNAL_UPDATED) {
-                void fetchCommands();
-            } else if (message.type === MESSAGE_TYPES.ACTION_UPDATE_THEME) {
-                void updateTheme();
-            }
-        };
-
-        browser.runtime.onMessage.addListener(listener);
-
-        return () => {
-            browser.runtime.onMessage.removeListener(listener);
-        };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [updateTheme]);
+    useRuntimeMessage(MESSAGE_TYPES.ACTION_UPDATE_THEME, () => {
+        void updateTheme();
+    });
 
     useEffect(() => onChatsVisibility(setIsVisible), []);
 
@@ -623,26 +546,6 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
         onRemove();
     };
 
-    const handleModelDelete = (modelName: string) => {
-        if (!window.confirm("Are you sure you want to delete this model?")) {
-            return;
-        }
-
-        void polyfillRuntimeSendMessage<DeleteModelResponse | undefined>({type: MESSAGE_TYPES.DELETE_MODEL, model: modelName}).then((response) => {
-            if (response?.success) {
-                void setLlmSettingsMap((current) => withoutModelSettings(current, modelName));
-                setSelectedModel("");
-                fetchModels();
-            } else {
-                setChatLog({
-                    text: `${EXTENSION_NAME}: Failed to delete model: ${response?.error ? response.error : "Unknown error"
-                    }`,
-                    sender: EXTENSION_NAME
-                });
-            }
-        });
-    };
-
     const handleDeleteMessage = (messageId: string) => {
         const isPendingReply = isLLMResponding && messageId === pendingReplyId.current;
         const cancelledRun = cancelCommandRun(messageId);
@@ -684,7 +587,7 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
                 models={models}
                 onNewModel={pollForNewModel}
                 onError={(error: string) => setChatLog({text: error, sender: EXTENSION_NAME})}
-                onModelDelete={handleModelDelete}
+                onModelDelete={deleteModel}
                 isMinimized={isMinimized}
                 isExpanded={isExpanded}
                 onModelSelect={handleModelSelect}
