@@ -113,7 +113,6 @@ const checkAgainLater = (context: RunContext, {messageId, run, active}: Followin
     }, response.retryAfter * 1000);
 };
 
-/** Takes Agentic Signal's latest answer about a run: checks again later, says it failed, or answers from its result. */
 export const followCommandRun = (context: RunContext, messageId: string, run: CommandRun, response: CommandJobResponse): void => {
     const active = context.runs.get(messageId);
 

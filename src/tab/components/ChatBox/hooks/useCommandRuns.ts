@@ -11,7 +11,6 @@ import {CommandCall} from "../../../utils/types";
 import {ActiveRun, cancelAllCommandRuns, cancelCommandRun, resumeCommandRuns, RunContext, startCommandRun} from "../commandRuns";
 import type {ChatSession} from "../session";
 
-/** The chat box's Agentic Signal command runs: started, cancelled, and once the chat box has loaded, resumed after a reload. */
 export const useCommandRuns = (session: ChatSession, isLoaded: boolean) => {
     const runs = useRef(new Map<string, ActiveRun>());
     const context: RunContext = {...session, runs: runs.current};

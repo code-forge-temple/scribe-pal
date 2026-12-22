@@ -37,7 +37,6 @@ type Reference = {text: string; tooltip: string; onClick: () => void; onClose: (
 
 const shownIf = (shown: boolean, reference: Reference) => (shown ? [reference] : []);
 
-/** The tools under the chat (capture text or an image, attach files, the prompt) and the tags of what they hold. */
 export const ChatBoxTools = ({
     capturedText,
     capturedImage,

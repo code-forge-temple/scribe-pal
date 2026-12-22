@@ -24,7 +24,6 @@ const STEPS = new Map([["ArrowDown", 1], ["ArrowUp", -1]]);
 
 const spot = (caret: number, message: string) => `${caret}:${message}`;
 
-/** The menu of references and commands that opens under the caret, and the keys it answers while open. */
 export const useSuggestionMenu = ({inputRef, message, caret, commands, commandsNotice}: MenuOptions) => {
     const [menu, setMenu] = useState<Menu | null>(null);
     const [selectedIndex, setSelectedIndex] = useState(0);

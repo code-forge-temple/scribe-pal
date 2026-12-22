@@ -46,7 +46,7 @@ export const polyfillStorageLocalGet = async (key: string | string[]): Promise<R
             windowPostEncryptedMessage({
                 type: PRIVILEGED_API.BROWSER_STORAGE_LOCAL_GET,
                 payload: {key}
-            }, "payload");
+            }, "payload", reject);
         });
     }
 };
@@ -55,7 +55,7 @@ export const polyfillStorageLocalSet = async (payload: Record<string, any>): Pro
     if (browser && browser.storage?.local?.set) {
         return await browser.storage.local.set(payload);
     } else {
-        return new Promise((resolve) => {
+        return new Promise((resolve, reject) => {
             const listener = (event: MessageEvent<EventDataResponse>) => {
                 if(!isBrowserStorageLocalSetResponse(event.data)) return;
 
@@ -69,7 +69,7 @@ export const polyfillStorageLocalSet = async (payload: Record<string, any>): Pro
             windowPostEncryptedMessage({
                 type: PRIVILEGED_API.BROWSER_STORAGE_LOCAL_SET,
                 payload
-            }, "payload");
+            }, "payload", reject);
         });
     }
 };
@@ -149,7 +149,7 @@ export const polyfillGetTabStorage = async (tabId: number): Promise<TabData> => 
             windowPostEncryptedMessage({
                 type: PRIVILEGED_API.GET_TAB_STORAGE,
                 payload: {tabId}
-            }, "payload");
+            }, "payload", reject);
         });
     }
 };
@@ -158,7 +158,7 @@ export const polyfillSetTabStorage = async (tabId: number, tabContents: TabData 
     if (getManifestVersion() === 3) {
         return await setTabStorage(tabId, tabContents);
     } else {
-        return new Promise((resolve) => {
+        return new Promise((resolve, reject) => {
             const listener = (event: MessageEvent<EventDataResponse>) => {
                 if(!isSetTabStorageResponse(event.data)) return;
 
@@ -172,7 +172,7 @@ export const polyfillSetTabStorage = async (tabId: number, tabContents: TabData 
             windowPostEncryptedMessage({
                 type: PRIVILEGED_API.SET_TAB_STORAGE,
                 payload: {tabId, tabContents}
-            }, "payload");
+            }, "payload", reject);
         });
     }
 };
@@ -203,7 +203,7 @@ export const polyfillRuntimeSendMessage = async <R = unknown>(payload: unknown):
                 type: PRIVILEGED_API.BROWSER_RUNTIME_SEND_MESSAGE,
                 payload,
                 requestId
-            }, "payload");
+            }, "payload", reject);
         });
     }
 };
@@ -284,6 +284,10 @@ export const polyfillRuntimeConnect = <D extends keyof MessageData>({name, data,
             name,
             payload: data,
             portId,
-        }, "payload");
+        }, "payload", (error) => {
+            window.removeEventListener("message", listener);
+            onMessage({success: false, error: error instanceof Error ? error.message : String(error)});
+            onDisconnect?.();
+        });
     }
 }

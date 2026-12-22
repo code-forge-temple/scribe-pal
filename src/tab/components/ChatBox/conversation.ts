@@ -22,10 +22,8 @@ export const formatMessage = (message: string, {capturedText, capturedImage}: {c
         capturedImage ? (`\n![Captured Image](${capturedImage})\n`) : ""
     );
 
-    return newMessage.replace(
-        CAPTURED_TAG,
-        capturedText ? ("\n```text\n" + capturedText + "\n```\n") : ""
-    );
+    // From a function: in a replacement string, the "$$" or "$&" of captured math or code would be patterns.
+    return newMessage.replaceAll(CAPTURED_TAG, () => (capturedText ? "\n```text\n" + capturedText + "\n```\n" : ""));
 };
 
 export const systemMessage = (...parts: string[]): Message[] => {

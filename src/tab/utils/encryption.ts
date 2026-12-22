@@ -29,6 +29,19 @@ async function getKey (): Promise<CryptoKey> {
     return extensionNamespace.encryption.key;
 }
 
+const CHUNK_BYTES = 0x8000;
+
+// In chunks: a browser refuses a call with too many arguments (Firefox from 500,000), and a captured image is larger.
+const toBase64 = (bytes: Uint8Array) => {
+    let binary = "";
+
+    for (let start = 0; start < bytes.length; start += CHUNK_BYTES) {
+        binary += String.fromCharCode(...bytes.subarray(start, start + CHUNK_BYTES));
+    }
+
+    return btoa(binary);
+};
+
 export async function encrypt<T> (data: T): Promise<string> {
     const iv = crypto.getRandomValues(new Uint8Array(12));
     const encodedData = new TextEncoder().encode(JSON.stringify(data));
@@ -47,7 +60,7 @@ export async function encrypt<T> (data: T): Promise<string> {
     result.set(iv);
     result.set(new Uint8Array(encryptedContent), iv.length);
 
-    return btoa(String.fromCharCode(...Array.from(result)));
+    return toBase64(result);
 }
 
 export async function decrypt<T> (encryptedData: string): Promise<T> {
@@ -70,7 +83,7 @@ export async function decrypt<T> (encryptedData: string): Promise<T> {
     return JSON.parse(decoded);
 }
 
-export const windowPostEncryptedMessage = (data: Record<string, any>, key: string) => {
+export const windowPostEncryptedMessage = (data: Record<string, any>, key: string, onError?: (error: unknown) => void) => {
     if(!(key in data)) {
         throw new Error(`Key ${key} not found in data`);
     }
@@ -83,5 +96,5 @@ export const windowPostEncryptedMessage = (data: Record<string, any>, key: strin
             },
             "*"
         );
-    });
+    }).catch(onError);
 }

@@ -20,7 +20,6 @@ const usageOf = (model: string, {promptEvalCount, evalCount}: {promptEvalCount?:
     promptEvalCount !== undefined || evalCount !== undefined ? {model, promptTokens: promptEvalCount ?? 0, replyTokens: evalCount ?? 0} : NO_USAGE
 );
 
-/** Streams the model's reply to `conversation` into the message `pendingMessageId`, through a port to the service worker. */
 export const streamReply = (session: ChatSession, conversation: Message[], pendingMessageId: string, options: StreamOptions) => {
     const {latest, pendingReplyId, setChatLog, setIsLLMResponding, setMessage, setContextUsage} = session;
     const {clearInput, model = latest.current.selectedModel, keepModelSystem = false} = options;

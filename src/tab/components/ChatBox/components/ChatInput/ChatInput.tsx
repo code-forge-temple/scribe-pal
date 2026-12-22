@@ -96,7 +96,8 @@ export const ChatInput = withShadowStyles(({
                     e.preventDefault();
                     e.stopPropagation();
                 }}
-                onChange={(e) => onMessageChange(e.target.value)} // needed in situations like spellcheck for example
+                // Text the keys below don't type: the emoji panel, spellcheck, cut, undo.
+                onChange={(e) => apply({message: e.target.value, caret: e.target.selectionStart})}
                 onPaste={handlePaste}
                 onKeyDown={handleKeyDown}
             />

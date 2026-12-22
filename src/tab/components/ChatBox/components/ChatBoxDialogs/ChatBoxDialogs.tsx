@@ -31,7 +31,6 @@ type ChatBoxDialogsProps = {
 // One array for every render: the files modal resets its list whenever this changes.
 const NO_FILES: AttachedFile[] = [];
 
-/** The chat box's dialogs, one open at a time; saving closes it. A new capture shows its draft until saved. */
 export const ChatBoxDialogs = ({
     openDialog,
     captureDraft,

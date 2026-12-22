@@ -22,7 +22,6 @@ export type ChatState = {
     promptMessage: string;
 };
 
-/** What replies and command runs work with: the chat box's latest state, the reply in progress, and the setters. */
 export type ChatSession = {
     latest: RefObject<ChatState>;
     pendingReplyId: RefObject<string | undefined>;

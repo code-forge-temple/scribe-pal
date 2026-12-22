@@ -44,7 +44,7 @@
     "browser_specific_settings": {
         "gecko": {
             "id": "TBD",
-            "strict_min_version": "91.0"
+            "strict_min_version": "95.0"
         }
     },
     "commands": {

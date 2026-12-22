@@ -129,6 +129,18 @@ describe("the chat input", () => {
         expect(onSend).not.toHaveBeenCalled();
     });
 
+    it("keeps the caret where the browser's own edits leave it: the emoji panel, cut, undo", () => {
+        render(<Harness initial="hello world" />);
+
+        select(11);
+        press("!");
+        fireEvent.change(input(), {target: {value: "world!", selectionStart: 0, selectionEnd: 0}});
+        expect(input().selectionStart).toBe(0);
+
+        press("X");
+        expect(input().value).toBe("Xworld!");
+    });
+
     it("lists the references after @; the arrows choose one and Enter puts it in", () => {
         const onSend = vi.fn();
 

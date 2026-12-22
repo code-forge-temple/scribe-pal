@@ -23,6 +23,14 @@ describe("what the model is sent", () => {
         expect(formatMessage("explain @captured-text", {capturedText: "", capturedImage: ""})).toBe("explain ");
     });
 
+    it("puts the captured text in as it is, whatever it contains, at each of its tags", () => {
+        const capturedText = "$$e^{i\\pi}=-1$$ and grep '^a$' costs $5 & $&";
+
+        expect(formatMessage("explain @captured-text", {capturedText, capturedImage: ""})).toBe(`explain \n\`\`\`text\n${capturedText}\n\`\`\`\n`);
+        expect(formatMessage("@captured-text, again: @captured-text", {capturedText: "X", capturedImage: ""}))
+            .toBe("\n```text\nX\n```\n, again: \n```text\nX\n```\n");
+    });
+
     it("joins the system prompt's parts with blank lines, leaving empty ones out, and sends none when all are empty", () => {
         expect(systemMessage(" Answer briefly. ", "", "## Commands")).toEqual([{role: "system", content: "Answer briefly.\n\n## Commands"}]);
         expect(systemMessage("", "  ")).toEqual([]);

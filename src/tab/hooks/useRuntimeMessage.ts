@@ -9,7 +9,6 @@ import {useEffect} from "react";
 import {browser} from "../../common/browser";
 import {useLatest} from "./useLatest";
 
-/** Runs `onMessage` when the service worker sends this tab a message of `type`. */
 export const useRuntimeMessage = (type: string, onMessage: () => void) => {
     const latest = useLatest(onMessage);
 

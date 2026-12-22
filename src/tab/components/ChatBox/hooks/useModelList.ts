@@ -15,7 +15,6 @@ import {DeleteModelResponse, FetchModelsResponse, LlmModel} from "../../../servi
 const NEW_MODEL_CHECK_MS = 2000;
 
 type ModelListOptions = {
-    /** Shows a ScribePal notice in the chat. */
     notify: (text: string) => void;
     /** After a model is deleted from Ollama, before the list is fetched again. */
     onDeleted: (modelName: string) => void;
@@ -26,7 +25,6 @@ const askForModels = () => polyfillRuntimeSendMessage<FetchModelsResponse | unde
 // A downloaded model is listed with its tag ("llama3" as "llama3:latest").
 const listsModel = (models: LlmModel[], target: string) => models.some((model) => model.name.startsWith(target));
 
-/** Ollama's models: fetched on opening and when the host changes, deleted on request, and watched while one downloads. */
 export const useModelList = (options: ModelListOptions) => {
     const [models, setModels] = useState<LlmModel[]>([]);
     const latest = useLatest(options);
@@ -44,7 +42,6 @@ export const useModelList = (options: ModelListOptions) => {
         });
     }, [latest]);
 
-    // Until the downloaded model shows up in the list.
     const pollForNewModel = useCallback((targetModel: string) => {
         const intervalId = setInterval(() => {
             void askForModels().then((response) => {

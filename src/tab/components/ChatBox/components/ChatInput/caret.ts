@@ -31,7 +31,6 @@ export const caretPoint = (input: HTMLElement & {scrollLeft: number}, textUpToCa
     return {top, left: left + textStart + width - input.scrollLeft};
 };
 
-/** Puts the selection at the caret and scrolls the input so the caret stays in sight. */
 export const useCaretInView = (inputRef: RefObject<HTMLTextAreaElement | null>, message: string, caret: number) => {
     useLayoutEffect(() => {
         const input = inputRef.current;

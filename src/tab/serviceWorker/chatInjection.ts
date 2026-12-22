@@ -64,7 +64,6 @@ const showChat = async (tabId: number, chatBoxId: string) => {
     });
 };
 
-/** A new chat box in the active tab. */
 export const actionShowChat = async () => {
     const [{id: tabId}] = await browser.tabs.query({currentWindow: true, active: true});
 
@@ -74,7 +73,6 @@ export const actionShowChat = async () => {
     await showChat(tabId, crypto.randomUUID());
 };
 
-/** The chat boxes a page had, shown again once it has loaded. */
 export const restoreChatBoxes = async (tabId: number) => {
     const chatBoxesIds = Object.keys((await getTabStorage(tabId)).chatBoxes);
 
