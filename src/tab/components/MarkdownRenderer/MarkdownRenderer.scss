@@ -16,3 +16,57 @@
         width: 100%;
     }
 }
+
+// The shadow DOM's `all: unset` leaves a table no display of its own: its cells would run together as text.
+.table-scroll {
+    display: block;
+    margin: 8px 0;
+    overflow-x: auto;
+    // The wheel over a table still scrolls the chat.
+    overscroll-behavior: contain auto;
+    white-space: normal;
+
+    table {
+        display: table;
+        border-collapse: collapse;
+        width: 100%;
+    }
+
+    thead {
+        display: table-header-group;
+        background: #f2f2f2;
+    }
+
+    tbody {
+        display: table-row-group;
+    }
+
+    tr {
+        display: table-row;
+    }
+
+    th,
+    td {
+        display: table-cell;
+        padding: 4px 8px;
+        border: 1px solid #ddd;
+        vertical-align: top;
+        // Whole words: a table too wide for the chat scrolls instead of breaking them.
+        overflow-wrap: normal;
+    }
+
+    th {
+        font-weight: 600;
+    }
+}
+
+.dark-theme .table-scroll {
+    thead {
+        background: rgba(255, 255, 255, 0.06);
+    }
+
+    th,
+    td {
+        border-color: rgba(255, 255, 255, 0.15);
+    }
+}

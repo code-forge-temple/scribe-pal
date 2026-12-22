@@ -64,10 +64,26 @@ const CodeBlock: FC<CodeBlockProps> = React.memo(({inline, className, children, 
 
 const PreBlock: FC<any> = React.memo(({children, ...props}) => <div {...props}>{children}</div>);
 
+// A new tab: in this one, the link would take the page away, and the chat box with it.
+const Link: FC<React.ComponentPropsWithoutRef<"a"> & ExtraProps> = React.memo(({href, children, ...props}) => {
+    delete props.node;
+
+    // A footnote's link goes to a place in the reply.
+    const newTab = href?.startsWith("#") ? {} : {target: "_blank", rel: "noopener noreferrer"};
+
+    return <a href={href} {...newTab} {...props}>{children}</a>;
+});
+
+const Table: FC<React.ComponentPropsWithoutRef<"table"> & ExtraProps> = React.memo(({children}) => (
+    <div className="table-scroll"><table>{children}</table></div>
+));
+
 export const MarkdownRenderer = withShadowStyles(React.memo(({content, codeBlockRenderer}:MarkdownRendererProps) => {
     const components = useMemo(() => ({
         pre: PreBlock,
-        code: CodeBlock
+        code: CodeBlock,
+        a: Link,
+        table: Table
     }), []);
 
     return (

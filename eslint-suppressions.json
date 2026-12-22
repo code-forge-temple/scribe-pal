@@ -20,9 +20,6 @@
   "src/tab/components/ChatBox/components/ChatLog/ChatLog.tsx": {
     "complexity": {
       "count": 1
-    },
-    "sonarjs/expression-complexity": {
-      "count": 1
     }
   },
   "src/tab/components/ChatBox/components/ContextGauge/ContextGauge.tsx": {

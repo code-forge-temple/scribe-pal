@@ -253,7 +253,7 @@ test("a notice landing mid-stream doesn't end the reply, nor does deleting it", 
 
     expect.soft(log.at(-1)?.text, "the notice lands").toMatch(/Error fetching models/);
     expect.soft(log.at(-2)?.thinking, "while the reply thinks").toBeTruthy();
-    expect.soft(await suite.app.nodes(byClass("ended-in-thinking")), "no 'ended while thinking' line").toHaveLength(0);
+    expect.soft(await suite.app.nodes(byClass("no-answer")), "no 'ended while thinking' note").toHaveLength(0);
 
     await suite.app.click(await suite.app.node(byClass("delete-message"), "last"));
     await wait(300);
@@ -263,7 +263,7 @@ test("a notice landing mid-stream doesn't end the reply, nor does deleting it", 
     await wait(500);
     log = await suite.app.log();
     expect.soft(log[before + 1]?.text).toBe("Final answer.");
-    expect.soft(await suite.app.nodes(byClass("ended-in-thinking")), "and none once it finished with an answer").toHaveLength(0);
+    expect.soft(await suite.app.nodes(byClass("no-answer")), "and none once it finished with an answer").toHaveLength(0);
 
     suite.backend.tagsFail = false;
     await suite.app.toTab("actionOllamaHostUpdated");

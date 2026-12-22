@@ -37,6 +37,16 @@ const AttachmentTags = ({files, onView}: {files: AttachedFile[]; onView: ViewAtt
     </div>
 );
 
+const replyText = (msg: ChatMessage) => msg.text.replace(`${EXTENSION_NAME}: `, "");
+
+const noAnswerNote = (msg: ChatMessage, isStreaming: boolean): string | undefined => {
+    if (msg.sender === "user" || msg.loading || isStreaming || replyText(msg).trim() !== "") return undefined;
+
+    return msg.thinking ? "The reply ended while the model was still thinking." : "The model gave no answer.";
+};
+
+const NoAnswerNote = ({note}: {note?: string}) => (note ? <span className="no-answer">{note}</span> : null);
+
 type ChatLogProps = {
     messages: ChatMessage[];
     isMinimized: boolean;
@@ -103,9 +113,6 @@ export const ChatLog = withShadowStyles(({
     }
 
     const isStreaming = (index: number) => isResponding && nextUser[index] === undefined;
-    const replyText = (msg: ChatMessage) => msg.text.replace(`${EXTENSION_NAME}: `, "");
-    const endedInThinking = (msg: ChatMessage, index: number) =>
-        msg.sender !== "user" && !msg.loading && !isStreaming(index) && Boolean(msg.thinking) && replyText(msg).trim() === "";
 
     const suggestionRenderer = (msg: ChatMessage, nextUserMessage: ChatMessage | undefined): CodeBlockRenderer => (code, language) => {
         const suggestion = parseCommandSuggestion(code, language, commandNames);
@@ -189,11 +196,7 @@ export const ChatLog = withShadowStyles(({
                                 />
                             )
                         }
-                        {
-                            endedInThinking(msg, index) && (
-                                <span className="ended-in-thinking">The reply ended while the model was still thinking.</span>
-                            )
-                        }
+                        <NoAnswerNote note={noAnswerNote(msg, isStreaming(index))} />
                         {
                             (!msg.loading || (msg.commandRun && !msg.commandResults)) && (
                                 <MarkdownRenderer
