@@ -5,13 +5,28 @@
  *    See the LICENSE file in the project root for more information.    *
  ************************************************************************/
 
-import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
+import {beforeEach, describe, expect, it, vi} from "vitest";
 import {MESSAGE_TYPES} from "../../common/constants";
-import {polyfillRuntimeConnect, polyfillScriptingExecuteScript, polyfillSetTabStorage} from "./privilegedAPIs";
+import {polyfillGetTabStorage, polyfillRuntimeConnect, polyfillScriptingExecuteScript, polyfillSetTabStorage} from "./privilegedAPIs";
 
-const {executeScript} = vi.hoisted(() => ({executeScript: vi.fn(async () => [true])}));
+const mocks = vi.hoisted(() => ({
+    executeScript: vi.fn(async () => [true]),
+    connect: vi.fn(),
+    stored: {} as Record<string, unknown>,
+}));
 
-vi.mock("../../common/browser", () => ({browser: {tabs: {executeScript}}, getManifestVersion: () => 2}));
+const {executeScript} = mocks;
+
+vi.mock("../../common/browser", () => ({
+    browser: {
+        tabs: {executeScript: mocks.executeScript},
+        runtime: {connect: mocks.connect},
+        storage: {local: {
+            get: async () => structuredClone(mocks.stored),
+            set: async (items: Record<string, unknown>) => { Object.assign(mocks.stored, items); },
+        }},
+    },
+}));
 
 describe("running a script in a tab without the scripting API (Firefox)", () => {
     it("answers in scripting.executeScript's shape, so callers read each frame's result", async () => {
@@ -29,36 +44,45 @@ describe("running a script in a tab without the scripting API (Firefox)", () => 
     });
 });
 
-describe("a request that can't be sent to the content script (Firefox)", () => {
-    const removeEventListener = vi.fn();
+describe("the chat box's calls in Firefox (Manifest V2)", () => {
+    const postMessage = vi.fn();
 
-    // Without the extension's key in the page, nothing can be encrypted.
+    // The page can read whatever is posted to its window.
     beforeEach(() => {
-        removeEventListener.mockReset();
-        vi.stubGlobal("window", {addEventListener: vi.fn(), removeEventListener, postMessage: vi.fn()});
+        vi.stubGlobal("window", {postMessage, addEventListener: vi.fn(), removeEventListener: vi.fn()});
+
+        return () => vi.unstubAllGlobals();
     });
 
-    afterEach(() => {
-        vi.unstubAllGlobals();
+    it("saves and loads a tab's chat boxes, and posts nothing to the page", async () => {
+        const contents = {chatBoxes: {b1: {chatBoxMessage: "draft"}}};
+
+        await polyfillSetTabStorage(7, contents);
+
+        expect(await polyfillGetTabStorage(7)).toEqual(contents);
+        expect(postMessage).not.toHaveBeenCalled();
     });
 
-    it("ends a reply with the error instead of leaving the chat waiting", async () => {
+    it("asks the model through a port of its own, and posts nothing to the page", () => {
+        const port = {
+            postMessage: vi.fn(),
+            disconnect: vi.fn(),
+            onMessage: {addListener: vi.fn<(listener: (response: unknown) => void) => void>(), removeListener: vi.fn()},
+            onDisconnect: {addListener: vi.fn<(listener: () => void) => void>()},
+        };
+        const data = {type: MESSAGE_TYPES.FETCH_AI_RESPONSE, messages: [{role: "user", content: "hi"}], model: "llama3"};
         const onMessage = vi.fn();
         const onDisconnect = vi.fn();
 
-        polyfillRuntimeConnect({
-            name: MESSAGE_TYPES.FETCH_AI_RESPONSE,
-            data: {type: MESSAGE_TYPES.FETCH_AI_RESPONSE, messages: [], model: "llama3"},
-            onMessage,
-            onDisconnect,
-        });
-        await vi.waitFor(() => expect(onDisconnect).toHaveBeenCalledOnce());
+        mocks.connect.mockReturnValue(port);
+        polyfillRuntimeConnect({name: MESSAGE_TYPES.FETCH_AI_RESPONSE, data, onMessage, onDisconnect});
+        port.onMessage.addListener.mock.calls[0][0]({success: true, reply: "hello", final: true});
+        port.onDisconnect.addListener.mock.calls[0][0]();
 
-        expect(onMessage).toHaveBeenCalledExactlyOnceWith({success: false, error: "Encryption key not found in extension namespace"});
-        expect(removeEventListener).toHaveBeenCalledOnce();
-    });
-
-    it("fails a save, so the ones queued behind it go on", async () => {
-        await expect(polyfillSetTabStorage(7, undefined)).rejects.toThrow("Encryption key not found");
+        expect(mocks.connect).toHaveBeenCalledWith({name: MESSAGE_TYPES.FETCH_AI_RESPONSE});
+        expect(port.postMessage).toHaveBeenCalledWith(data);
+        expect(onMessage).toHaveBeenCalledWith({success: true, reply: "hello", final: true});
+        expect(onDisconnect).toHaveBeenCalledOnce();
+        expect(postMessage).not.toHaveBeenCalled();
     });
 });

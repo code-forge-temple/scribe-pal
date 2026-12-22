@@ -5,22 +5,18 @@
  *    See the LICENSE file in the project root for more information.    *
  ************************************************************************/
 
-import {browser, getManifestVersion} from "../../common/browser";
+import {browser} from "../../common/browser";
 import {decrypt, windowPostEncryptedMessage} from "../utils/encryption";
 import {getTabStorage, setTabStorage, TabData} from "../utils/storageHelper";
-import {ErrorResponse, MessageData, MessageResponse, RuntimeConnectParams, StorageChanges} from "../utils/types";
+import {ErrorResponse, MessageData, RuntimeConnectParams, StorageChanges} from "../utils/types";
 import {generateUniqueId, runtimeConnect} from "../utils/utils";
 import {PRIVILEGED_API} from "./constants";
 import {
     EventDataResponse,
-    isBrowserRuntimeConnectResponseDisconnect,
-    isBrowserRuntimeConnectResponse,
     isBrowserRuntimeSendMessageResponse,
     isBrowserStorageLocalGetResponse,
     isBrowserStorageLocalSetResponse,
-    isBrowserStorageOnChangedResponse,
-    isGetTabStorageResponse,
-    isSetTabStorageResponse
+    isBrowserStorageOnChangedResponse
 } from "./types";
 
 
@@ -129,53 +125,10 @@ export const polyfillStorageOnChanged = (key: string | string[], listener: (chan
     }
 };
 
-export const polyfillGetTabStorage = async (tabId: number): Promise<TabData> => {
-    if (getManifestVersion() === 3) {
-        return await getTabStorage(tabId);
-    } else {
-        return new Promise((resolve, reject) => {
-            const listener = (event: MessageEvent<EventDataResponse>) => {
-                if(!isGetTabStorageResponse(event.data)) return;
+// Straight to the browser in Firefox too: the chat box is an injected extension script, so nothing has to pass through the page.
+export const polyfillGetTabStorage = (tabId: number): Promise<TabData> => getTabStorage(tabId);
 
-                const {response: encryptedResponse} = event.data;
-
-                window.removeEventListener("message", listener);
-
-                void decrypt<TabData>(encryptedResponse).then(resolve, reject);
-            };
-
-            window.addEventListener("message", listener);
-
-            windowPostEncryptedMessage({
-                type: PRIVILEGED_API.GET_TAB_STORAGE,
-                payload: {tabId}
-            }, "payload", reject);
-        });
-    }
-};
-
-export const polyfillSetTabStorage = async (tabId: number, tabContents: TabData | undefined): Promise<void> => {
-    if (getManifestVersion() === 3) {
-        return await setTabStorage(tabId, tabContents);
-    } else {
-        return new Promise((resolve, reject) => {
-            const listener = (event: MessageEvent<EventDataResponse>) => {
-                if(!isSetTabStorageResponse(event.data)) return;
-
-                window.removeEventListener("message", listener);
-
-                resolve();
-            };
-
-            window.addEventListener("message", listener);
-
-            windowPostEncryptedMessage({
-                type: PRIVILEGED_API.SET_TAB_STORAGE,
-                payload: {tabId, tabContents}
-            }, "payload", reject);
-        });
-    }
-};
+export const polyfillSetTabStorage = (tabId: number, tabContents: TabData | undefined): Promise<void> => setTabStorage(tabId, tabContents);
 
 // The answer is whatever the service worker sent back for this message: R names the type the caller expects.
 export const polyfillRuntimeSendMessage = async <R = unknown>(payload: unknown): Promise<R> => {
@@ -256,38 +209,4 @@ export const polyfillCaptureVisibleTab = async (windowId: number): Promise<{succ
     }
 };
 
-export const polyfillRuntimeConnect = <D extends keyof MessageData>({name, data, onMessage, onDisconnect}: RuntimeConnectParams<D>) => {
-    if (getManifestVersion() === 3) {
-        runtimeConnect({name, data, onMessage, onDisconnect});
-    } else {
-        const portId = generateUniqueId();
-        const listener = (event: MessageEvent<EventDataResponse>) => {
-            if(isBrowserRuntimeConnectResponse(event.data)) {
-                const {portId: refPortId, response: encryptedResponse} = event.data;
-
-                if (refPortId === portId) {
-                    void decrypt<MessageResponse[D]>(encryptedResponse).then(response => {
-                        onMessage(response);
-                    });
-                }
-            } else if(isBrowserRuntimeConnectResponseDisconnect(event.data)) {
-                window.removeEventListener("message", listener);
-
-                if (onDisconnect) onDisconnect();
-            }
-        };
-
-        window.addEventListener("message", listener);
-
-        windowPostEncryptedMessage({
-            type: PRIVILEGED_API.BROWSER_RUNTIME_CONNECT,
-            name,
-            payload: data,
-            portId,
-        }, "payload", (error) => {
-            window.removeEventListener("message", listener);
-            onMessage({success: false, error: error instanceof Error ? error.message : String(error)});
-            onDisconnect?.();
-        });
-    }
-}
+export const polyfillRuntimeConnect = <D extends keyof MessageData>(params: RuntimeConnectParams<D>) => runtimeConnect(params);

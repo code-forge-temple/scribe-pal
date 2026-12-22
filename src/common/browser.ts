@@ -6,7 +6,3 @@
  ************************************************************************/
 
 export const browser = ((globalThis as {browser?: typeof chrome}).browser ?? globalThis.chrome ?? {}) as typeof chrome;
-
-export const getManifestVersion = () => {
-    return Number(browser.runtime.getManifest().manifest_version);
-}

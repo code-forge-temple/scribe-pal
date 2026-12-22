@@ -24,7 +24,7 @@ const runSuggestion = async () => {
     await waitFor(async () => {
         const log = await suite.app.log();
 
-        return log.length > before && !log.at(-1)?.loading && !/Running/.test(log.at(-1)?.text ?? "");
+        return log.length > before && log.at(-1)?.sender !== "user" && !log.at(-1)?.loading && !/Running/.test(log.at(-1)?.text ?? "");
     }, "the suggested command's run to finish", 15000);
 };
 
