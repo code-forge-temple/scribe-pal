@@ -17,11 +17,6 @@
       "count": 1
     }
   },
-  "src/tab/components/ChatBox/ChatBox.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/tab/components/ChatBox/components/ChatLog/ChatLog.tsx": {
     "complexity": {
       "count": 1

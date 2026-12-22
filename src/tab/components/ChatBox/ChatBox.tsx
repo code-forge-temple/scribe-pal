@@ -5,36 +5,29 @@
  *    See the LICENSE file in the project root for more information.    *
  ************************************************************************/
 
-import React, {useRef, useEffect, useState, useCallback} from "react";
-import {usePersistentState, useDraggablePosition, useGlobalStorage} from "../../hooks";
+import React, {useRef, useState, useCallback} from "react";
+import {usePersistentState, useGlobalStorage} from "../../hooks";
 import {AttachedFile, ChatBoxIds, ChatDialog, ContextUsage} from "../../utils/types";
 import {LLM_SETTINGS_STORAGE_KEY, LlmSettingsMap, withoutModelSettings} from "../../utils/llmSettings";
 import {MODEL_CONTEXT_STORAGE_KEY, ModelContextMap} from "../../utils/modelContext";
-import {withModelSwitch, withoutStraySwitches} from "../../utils/modelSwitch";
-import {EXTENSION_NAME, MESSAGE_TYPES} from "../../../common/constants";
+import {withModelSwitch} from "../../utils/modelSwitch";
+import {EXTENSION_NAME} from "../../../common/constants";
 import {ChatInput} from "./components/ChatInput";
 import {ChatLog} from "./components/ChatLog";
 import {ChatHeader} from "./components/ChatHeader";
 import {useChatLog} from "../../hooks/useChatLog";
-import {useKeepInViewport} from "../../hooks/useKeepInViewport";
-import {useContainedWheel} from "../../hooks/useContainedWheel";
 import {prefixChatBoxId} from "../../utils/utils";
-import {latestSentFiles} from "../../utils/attachedFiles";
 import {useAttachedFiles} from "../../hooks/useAttachedFiles";
-import {useTheme} from "../../hooks/useTheme";
-import {polyfillRuntimeSendMessage} from "../../privilegedAPIs/privilegedAPIs";
 import {removeChatBoxStorage} from "../../utils/tabStorage";
-import {onChatsVisibility} from "../../utils/chatVisibility";
 import styles from "./ChatBox.scss?inline";
 import {withShadowStyles} from "../../utils/withShadowStyles";
-import {ATTACHED_TAG} from "../../utils/constants";
-import {ROLE} from "./conversation";
 import {useCommandList} from "./hooks/useCommandList";
 import {useModelList} from "./hooks/useModelList";
 import {useCommandRuns} from "./hooks/useCommandRuns";
+import {useChatBoxFrame} from "./hooks/useChatBoxFrame";
 import type {ChatSession, ChatState} from "./session";
-import {respondTo, SendContext, sendChat} from "./sendChat";
-import {useRuntimeMessage} from "../../hooks/useRuntimeMessage";
+import {sendChat} from "./sendChat";
+import {copyMessage, deleteMessage, MessageContext, resendMessage, runSuggestion, shareMessageHistory, skipSuggestion} from "./messageActions";
 import {ChatBoxDialogs} from "./components/ChatBoxDialogs";
 import {CaptureDraft, ChatBoxTools} from "./components/ChatBoxTools";
 
@@ -44,19 +37,10 @@ type ChatBoxProps = ChatBoxIds & {
 };
 
 export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffset}: ChatBoxProps) => {
-    const boxRef = useRef<HTMLDivElement>(null);
-    const [isVisible, setIsVisible] = useState(false);
-    const [position, setPosition, handleDrag] = useDraggablePosition(
-        {tabId, chatBoxId},
-        {
-            left:  `calc(100% - 600px - ${30 * coordsOffset}px)`,
-            top: `calc(210px + ${30 * coordsOffset}px)`
-        });
+    const {boxRef, style, isMinimized, isExpanded, toggleMinimized, toggleExpanded} = useChatBoxFrame({tabId, chatBoxId}, coordsOffset);
     const [message, setMessage] = usePersistentState<string>("chatBoxMessage", "", {tabId, chatBoxId});
     const {chatLog, setChatLog, editChatLog, isLoaded: isChatLogLoaded} = useChatLog({tabId, chatBoxId});
     const [selectedModel, setSelectedModel, isSelectedModelLoaded] = usePersistentState<string>("chatBoxSelectedModel", "", {tabId, chatBoxId});
-    const [isMinimized, setIsMinimized] = usePersistentState<boolean>("chatBoxMinimized", false, {tabId, chatBoxId});
-    const [isExpanded, setIsExpanded] = usePersistentState<boolean>("chatBoxExpanded", false, {tabId, chatBoxId});
     const [isLLMResponding, setIsLLMResponding] = useState<boolean>(false);
     const [capturedText, setCapturedText] = usePersistentState<string>("capturedText", "", {tabId, chatBoxId});
     const [capturedImage, setCapturedImage] = usePersistentState<string>("capturedImage", "", {tabId, chatBoxId});
@@ -90,7 +74,6 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
     // A reply or a run lands renders after it began, so it reads the state from here.
     const latest = useRef<ChatState>({chatLog, selectedModel, models, llmSettingsMap, modelContextMap, promptMessage});
     const pendingReplyId = useRef<string | undefined>(undefined);
-    // A command missing from the list is looked up again before it's sent: a second click meanwhile mustn't send it twice.
     const isSending = useRef(false);
     // The model the conversation was on, even once deleting it has cleared the selection.
     const lastModel = useRef(selectedModel);
@@ -107,28 +90,7 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
         isChatLogLoaded && isSelectedModelLoaded && isPromptMessageLoaded
     );
 
-    const updateTheme = useTheme(boxRef);
-
-    useEffect(() => {
-        requestAnimationFrame(() => {
-            setIsVisible(true);
-        });
-    }, []);
-
-    useEffect(() => {
-        return handleDrag(boxRef);
-    }, [handleDrag]);
-
-    useRuntimeMessage(MESSAGE_TYPES.ACTION_UPDATE_THEME, () => {
-        void updateTheme();
-    });
-
-    useEffect(() => onChatsVisibility(setIsVisible), []);
-
-    useKeepInViewport({ref: boxRef, position, setPosition, isVisible, triggerCheck: isExpanded});
-    useContainedWheel(boxRef);
-
-    const sendContext: SendContext = {
+    const context: MessageContext = {
         ...session,
         commands,
         fetchCommands,
@@ -139,36 +101,8 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
         startCommandRun,
         cancelCommandRun,
         isSending,
-    };
-    const send = (text: string, fromInput: boolean, files: AttachedFile[] = attachedFiles) => sendChat(sendContext, text, fromInput, files);
-
-    const handleSend = () => { void send(message, true); };
-
-    // Its @attached-files passes on the files the conversation is about, whatever is attached now.
-    const handleRunSuggestion = (suggestion: string) => {
-        if (isLLMResponding) return;
-
-        const files = latestSentFiles(chatLog);
-
-        if (suggestion.includes(ATTACHED_TAG) && !files) {
-            setChatLog({text: `${EXTENSION_NAME}: No message in this chat sent files for ${ATTACHED_TAG} to pass on to the command.`, sender: EXTENSION_NAME});
-
-            return;
-        }
-
-        void send(suggestion, false, files);
-    };
-
-    const handleSkipSuggestion = (messageId: string) => {
-        editChatLog((log) => log.map((msg) => msg.id === messageId ? {...msg, suggestionSkipped: true} : msg));
-    };
-
-    const handleResendMessage = (messageIndex: number) => {
-        const msg = chatLog[messageIndex];
-
-        if (!msg || msg.sender !== ROLE.USER || isLLMResponding) return;
-
-        respondTo(sendContext, chatLog.slice(0, messageIndex), msg, {resendIndex: messageIndex, clearInput: false});
+        attachedFiles,
+        isLLMResponding,
     };
 
     // Only a switch from a model the conversation was on: the header also picks the default model while none is selected.
@@ -182,25 +116,6 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
         }
     }, [setSelectedModel, editChatLog]);
 
-    const handleShareMessageHistory = (messageIndex: number) => {
-        const historyToShare = chatLog
-            .slice(0, messageIndex + 1)
-            .filter((msg) => !msg.loading && !msg.modelSwitch)
-            .map((msg) => {
-                const sender = msg.sender === ROLE.USER ? "You" : EXTENSION_NAME;
-                const content = msg.text.replace(`${EXTENSION_NAME}: `, "");
-
-                return `**${sender}:**\n${content}`;
-            })
-            .join("\n\n---\n\n");
-
-        navigator.clipboard.writeText(historyToShare).then(() => {
-            console.log("Message history copied to clipboard");
-        }).catch((err) => {
-            console.error("Failed to copy message history:", err);
-        });
-    };
-
     const handleClose = () => {
         cancelAllCommandRuns();
         releaseAllFiles();
@@ -208,42 +123,8 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
         onRemove();
     };
 
-    const handleDeleteMessage = (messageId: string) => {
-        const isPendingReply = isLLMResponding && messageId === pendingReplyId.current;
-        const cancelledRun = cancelCommandRun(messageId);
-
-        // Ollama's abort stops every stream of the extension, other chat boxes' too: only for the reply in progress.
-        if (isPendingReply && !cancelledRun) {
-            void polyfillRuntimeSendMessage({type: MESSAGE_TYPES.ABORT_AI_RESPONSE});
-        }
-
-        if (isPendingReply || cancelledRun) {
-            setIsLLMResponding(false);
-        }
-
-        releaseFilesOf(chatLog.filter((msg) => msg.id === messageId), chatLog.filter((msg) => msg.id !== messageId));
-        editChatLog((log) => withoutStraySwitches(log.filter((msg) => msg.id !== messageId)));
-
-        // The old count would now read high, and nothing will re-measure until the next send.
-        setContextUsage({model: "", promptTokens: 0, replyTokens: 0});
-    };
-
-    const handleMinimize = () => { setIsMinimized(!isMinimized); };
-    const handleExpand = () => {setIsExpanded(!isExpanded); };
-
     return (
-        <div
-            id={prefixChatBoxId(chatBoxId)}
-            className="chat-box"
-            ref={boxRef}
-            style={{
-                left: position.left,
-                top: position.top,
-                display: isVisible ? "flex" : "none",
-                opacity: isVisible ? 1 : 0,
-                transition: 'opacity 0.3s ease-in-out',
-                width: isExpanded ? '800px' : '',
-            }} >
+        <div id={prefixChatBoxId(chatBoxId)} className="chat-box" ref={boxRef} style={style}>
             <ChatHeader
                 selectedModel={selectedModel}
                 models={models}
@@ -254,8 +135,8 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
                 isExpanded={isExpanded}
                 onModelSelect={handleModelSelect}
                 onModelsRefresh={fetchModels}
-                onExpand={handleExpand}
-                onMinimize={handleMinimize}
+                onExpand={toggleExpanded}
+                onMinimize={toggleMinimized}
                 onClose={handleClose}
                 openDialog={openDialog}
                 onOpenDialog={showDialog}
@@ -266,18 +147,13 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
                         messages={chatLog}
                         isMinimized={isMinimized}
                         isResponding={isLLMResponding}
-                        onDeleteMessage={handleDeleteMessage}
-                        onCopyMessage={(msgId: string) => {
-                            const foundMessage = chatLog.find((msg) => msg.id === msgId);
-                            const message = (foundMessage?.text ?? '').replace(`${EXTENSION_NAME}: `, "");
-
-                            void navigator.clipboard.writeText(message);
-                        }}
-                        onResendMessage={handleResendMessage}
-                        onShareMessageHistory={handleShareMessageHistory}
+                        onDeleteMessage={(messageId: string) => deleteMessage(context, messageId)}
+                        onCopyMessage={(messageId: string) => copyMessage(chatLog, messageId)}
+                        onResendMessage={(messageIndex: number) => resendMessage(context, messageIndex)}
+                        onShareMessageHistory={(messageIndex: number) => shareMessageHistory(chatLog, messageIndex)}
                         commandNames={commandNames}
-                        onRunSuggestion={handleRunSuggestion}
-                        onSkipSuggestion={handleSkipSuggestion}
+                        onRunSuggestion={(suggestion: string) => runSuggestion(context, suggestion)}
+                        onSkipSuggestion={(messageId: string) => skipSuggestion(context, messageId)}
                         onViewAttachment={(files, index) => { setViewedAttachment({files, index}); showDialog("attachmentViewer"); }}
                     />
                     <ChatBoxTools
@@ -309,7 +185,7 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
                     <ChatInput
                         message={message}
                         onMessageChange={setMessage}
-                        onSend={handleSend}
+                        onSend={() => { void sendChat(context, message, true, attachedFiles); }}
                         commands={commandSuggestions}
                         commandsNotice={commandsNoticeText}
                         disabled={isLLMResponding}
