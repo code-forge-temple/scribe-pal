@@ -7,7 +7,6 @@
 
 import {EXTENSION_NAME} from "../common/constants";
 import {showChat} from "./features/chat/actions/showChat";
-import {generateKey} from "./utils/encryption";
 import {ExtensionNamespace} from "./utils/types";
 
 interface ExtensionWindow extends Window {
@@ -16,16 +15,6 @@ interface ExtensionWindow extends Window {
 
 declare const window: ExtensionWindow;
 
-void (async () => {
-    const key = await generateKey();
-
-    if (!window[EXTENSION_NAME]) {
-        window[EXTENSION_NAME] = {
-            showChat,
-            shownChatBoxes: {},
-            encryption: {
-                key
-            }
-        };
-    }
-})();
+if (!window[EXTENSION_NAME]) {
+    window[EXTENSION_NAME] = {showChat, shownChatBoxes: {}};
+}

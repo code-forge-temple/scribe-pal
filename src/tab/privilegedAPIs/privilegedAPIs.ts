@@ -6,160 +6,39 @@
  ************************************************************************/
 
 import {browser} from "../../common/browser";
-import {decrypt, windowPostEncryptedMessage} from "../utils/encryption";
 import {getTabStorage, setTabStorage, TabData} from "../utils/storageHelper";
 import {ErrorResponse, MessageData, RuntimeConnectParams, StorageChanges} from "../utils/types";
-import {generateUniqueId, runtimeConnect} from "../utils/utils";
-import {PRIVILEGED_API} from "./constants";
-import {
-    EventDataResponse,
-    isBrowserRuntimeSendMessageResponse,
-    isBrowserStorageLocalGetResponse,
-    isBrowserStorageLocalSetResponse,
-    isBrowserStorageOnChangedResponse
-} from "./types";
+import {runtimeConnect} from "../utils/utils";
 
+// The chat box is a script the extension injects, so it calls the browser itself, in Firefox (Manifest V2) too.
+// Messages through the page's window would be the page's to read, replay and forge.
 
-export const polyfillStorageLocalGet = async (key: string | string[]): Promise<Record<string, unknown>> => {
-    if (browser && browser.storage?.local?.get) {
-        return await browser.storage.local.get(key);
-    } else {
-        return new Promise((resolve, reject) => {
-            const listener = (event: MessageEvent<EventDataResponse>) => {
-                if(!isBrowserStorageLocalGetResponse(event.data)) return;
+export const polyfillStorageLocalGet = async (key: string | string[]): Promise<Record<string, unknown>> => browser.storage.local.get(key);
 
-                const {key: refKey, response: encryptedResponse} = event.data;
+export const polyfillStorageLocalSet = async (payload: Record<string, any>): Promise<void> => browser.storage.local.set(payload);
 
-                if (refKey === key) {
-                    window.removeEventListener("message", listener);
-
-                    void decrypt<Record<string, unknown>>(encryptedResponse).then(resolve, reject);
-                }
-            };
-
-            window.addEventListener("message", listener);
-
-            windowPostEncryptedMessage({
-                type: PRIVILEGED_API.BROWSER_STORAGE_LOCAL_GET,
-                payload: {key}
-            }, "payload", reject);
-        });
-    }
-};
-
-export const polyfillStorageLocalSet = async (payload: Record<string, any>): Promise<void> => {
-    if (browser && browser.storage?.local?.set) {
-        return await browser.storage.local.set(payload);
-    } else {
-        return new Promise((resolve, reject) => {
-            const listener = (event: MessageEvent<EventDataResponse>) => {
-                if(!isBrowserStorageLocalSetResponse(event.data)) return;
-
-                window.removeEventListener("message", listener);
-
-                resolve();
-            };
-
-            window.addEventListener("message", listener);
-
-            windowPostEncryptedMessage({
-                type: PRIVILEGED_API.BROWSER_STORAGE_LOCAL_SET,
-                payload
-            }, "payload", reject);
-        });
-    }
-};
-
-// Subscribe to `storage.local` changes for `key`; returns an unsubscribe function. Long-lived
-// like `polyfillRuntimeConnect`, so the MV2 branch tags its request with a `subscriptionId` and
-// tears the contentReceiver-side listener down again on unsubscribe.
+// Subscribe to `storage.local` changes for `key`; returns an unsubscribe function.
 export const polyfillStorageOnChanged = (key: string | string[], listener: (changes: StorageChanges) => void): (() => void) => {
     const keys = Array.isArray(key) ? key : [key];
-    const pickSubscribed = (changes: StorageChanges) => Object.fromEntries(
-        Object.entries(changes).filter(([changedKey]) => keys.includes(changedKey))
-    );
+    const wrapped = (changes: StorageChanges, areaName: string) => {
+        if (areaName !== "local") return;
 
-    if (browser && browser.storage?.onChanged?.addListener) {
-        const wrapped = (changes: StorageChanges, areaName: string) => {
-            if (areaName !== "local") return;
+        const subscribed = Object.fromEntries(Object.entries(changes).filter(([changedKey]) => keys.includes(changedKey)));
 
-            const subscribed = pickSubscribed(changes);
+        if (Object.keys(subscribed).length > 0) listener(subscribed);
+    };
 
-            if (Object.keys(subscribed).length > 0) listener(subscribed);
-        };
+    browser.storage.onChanged.addListener(wrapped);
 
-        browser.storage.onChanged.addListener(wrapped);
-
-        return () => browser.storage.onChanged.removeListener(wrapped);
-    } else {
-        const subscriptionId = generateUniqueId();
-        const wrapped = (event: MessageEvent<EventDataResponse>) => {
-            if(!isBrowserStorageOnChangedResponse(event.data)) return;
-
-            const {subscriptionId: refSubscriptionId, response: encryptedResponse} = event.data;
-
-            if (refSubscriptionId === subscriptionId) {
-                void decrypt<StorageChanges>(encryptedResponse).then(listener);
-            }
-        };
-
-        window.addEventListener("message", wrapped);
-
-        windowPostEncryptedMessage({
-            type: PRIVILEGED_API.BROWSER_STORAGE_ON_CHANGED,
-            payload: {key},
-            subscriptionId
-        }, "payload");
-
-        return () => {
-            window.removeEventListener("message", wrapped);
-
-            window.postMessage(
-                {
-                    type: PRIVILEGED_API.BROWSER_STORAGE_ON_CHANGED_UNSUBSCRIBE,
-                    subscriptionId
-                },
-                "*"
-            );
-        };
-    }
+    return () => browser.storage.onChanged.removeListener(wrapped);
 };
 
-// Straight to the browser in Firefox too: the chat box is an injected extension script, so nothing has to pass through the page.
 export const polyfillGetTabStorage = (tabId: number): Promise<TabData> => getTabStorage(tabId);
 
 export const polyfillSetTabStorage = (tabId: number, tabContents: TabData | undefined): Promise<void> => setTabStorage(tabId, tabContents);
 
 // The answer is whatever the service worker sent back for this message: R names the type the caller expects.
-export const polyfillRuntimeSendMessage = async <R = unknown>(payload: unknown): Promise<R> => {
-    if (browser && browser.runtime && browser.runtime.sendMessage) {
-        return await browser.runtime.sendMessage<unknown, R>(payload);
-    } else {
-        const requestId = generateUniqueId();
-
-        return new Promise((resolve, reject) => {
-            const listener = (event: MessageEvent<EventDataResponse>) => {
-                if(!isBrowserRuntimeSendMessageResponse(event.data)) return;
-
-                const {requestId: refRequestId, response: encryptedResponse} = event.data;
-
-                if (refRequestId === requestId) {
-                    window.removeEventListener("message", listener);
-
-                    void decrypt<R>(encryptedResponse).then(resolve, reject);
-                }
-            };
-
-            window.addEventListener("message", listener);
-
-            windowPostEncryptedMessage({
-                type: PRIVILEGED_API.BROWSER_RUNTIME_SEND_MESSAGE,
-                payload,
-                requestId
-            }, "payload", reject);
-        });
-    }
-};
+export const polyfillRuntimeSendMessage = async <R = unknown>(payload: unknown): Promise<R> => browser.runtime.sendMessage<unknown, R>(payload);
 
 type ScriptInjection<Result> = {target: {tabId: number}} & (
     | {files: string[]; func?: never; args?: never}

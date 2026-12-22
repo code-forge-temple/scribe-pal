@@ -95,9 +95,6 @@ export type ErrorResponse = {
 export type ExtensionNamespace = {
     showChat: (tabId: number, chatBoxId: string, coordsOffset: number) => void;
     shownChatBoxes: Record<string, boolean>;
-    encryption: {
-        key: CryptoKey;
-    };
 }
 
 export type Message = {

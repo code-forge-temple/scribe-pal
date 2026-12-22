@@ -50,7 +50,7 @@ describe("a chat box's saved value", () => {
     it("keeps the default when storage can't be read, and still saves what changes", async () => {
         const {result} = renderHook(() => usePersistentState("promptMessage", "", {tabId: 1, chatBoxId: "a"}));
 
-        loading.fail(new Error("decrypt failed"));
+        loading.fail(new Error("storage unavailable"));
 
         await waitFor(() => expect(result.current[2]).toBe(true));
         act(() => result.current[1]("Be brief."));

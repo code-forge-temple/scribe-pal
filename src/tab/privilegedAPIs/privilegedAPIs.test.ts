@@ -7,11 +7,14 @@
 
 import {beforeEach, describe, expect, it, vi} from "vitest";
 import {MESSAGE_TYPES} from "../../common/constants";
-import {polyfillGetTabStorage, polyfillRuntimeConnect, polyfillScriptingExecuteScript, polyfillSetTabStorage} from "./privilegedAPIs";
+import type {StorageChanges} from "../utils/types";
+import {polyfillGetTabStorage, polyfillRuntimeConnect, polyfillScriptingExecuteScript, polyfillSetTabStorage, polyfillStorageOnChanged} from "./privilegedAPIs";
 
 const mocks = vi.hoisted(() => ({
     executeScript: vi.fn(async () => [true]),
     connect: vi.fn(),
+    addListener: vi.fn<(listener: (changes: StorageChanges, areaName: string) => void) => void>(),
+    removeListener: vi.fn(),
     stored: {} as Record<string, unknown>,
 }));
 
@@ -21,7 +24,7 @@ vi.mock("../../common/browser", () => ({
     browser: {
         tabs: {executeScript: mocks.executeScript},
         runtime: {connect: mocks.connect},
-        storage: {local: {
+        storage: {onChanged: {addListener: mocks.addListener, removeListener: mocks.removeListener}, local: {
             get: async () => structuredClone(mocks.stored),
             set: async (items: Record<string, unknown>) => { Object.assign(mocks.stored, items); },
         }},
@@ -84,5 +87,22 @@ describe("the chat box's calls in Firefox (Manifest V2)", () => {
         expect(onMessage).toHaveBeenCalledWith({success: true, reply: "hello", final: true});
         expect(onDisconnect).toHaveBeenCalledOnce();
         expect(postMessage).not.toHaveBeenCalled();
+    });
+});
+
+describe("listening for stored settings", () => {
+    it("tells only about the keys asked for, in local storage, until unsubscribed", () => {
+        const heard = vi.fn();
+        const unsubscribe = polyfillStorageOnChanged(["activeTheme", "llmSettings"], heard);
+        const [listener] = mocks.addListener.mock.calls[0];
+
+        listener({activeTheme: {newValue: "dark"}, tabs: {newValue: {}}}, "local");
+        listener({tabs: {newValue: {}}}, "local");
+        listener({activeTheme: {newValue: "light"}}, "sync");
+
+        expect(heard).toHaveBeenCalledExactlyOnceWith({activeTheme: {newValue: "dark"}});
+
+        unsubscribe();
+        expect(mocks.removeListener).toHaveBeenCalledWith(listener);
     });
 });
