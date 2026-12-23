@@ -52,7 +52,7 @@ export const streamReply = (session: ChatSession, conversation: Message[], pendi
         }
     };
 
-    polyfillRuntimeConnect({
+    session.stopReply.current = polyfillRuntimeConnect({
         name: MESSAGE_TYPES.FETCH_AI_RESPONSE,
         data: {
             type: MESSAGE_TYPES.FETCH_AI_RESPONSE,

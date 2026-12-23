@@ -25,6 +25,8 @@ export type ChatState = {
 export type ChatSession = {
     latest: RefObject<ChatState>;
     pendingReplyId: RefObject<string | undefined>;
+    /** Stops the latest reply, in Ollama too; harmless once it has ended. */
+    stopReply: RefObject<(() => void) | undefined>;
     setChatLog: ReturnType<typeof useChatLog>["setChatLog"];
     setIsLLMResponding: (responding: boolean) => void;
     setMessage: (message: string) => void;

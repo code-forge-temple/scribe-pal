@@ -57,6 +57,7 @@ export class MockBackend {
     jobResult = "Done.";
     slowJobChecks = 0;
     readonly chatBodies: OllamaChatBody[] = [];
+    stoppedReplies = 0;
     readonly commandBodies: CommandBody[] = [];
 
     private readonly server = http.createServer((request, response) => {
@@ -123,6 +124,7 @@ export class MockBackend {
 
         if (path === "/api/chat") {
             this.chatBodies.push(JSON.parse(body) as OllamaChatBody);
+            response.on("close", () => { if (!response.writableEnded) this.stoppedReplies++; });
 
             const delay = this.nextReplyDelayMs;
 

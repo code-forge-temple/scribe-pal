@@ -75,6 +75,7 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
     // A reply or a run lands renders after it began, so it reads the state from here.
     const latest = useRef<ChatState>({chatLog, selectedModel, models, llmSettingsMap, modelContextMap, promptMessage});
     const pendingReplyId = useRef<string | undefined>(undefined);
+    const stopReply = useRef<(() => void) | undefined>(undefined);
     const isSending = useRef(false);
     // The model the conversation was on, even once deleting it has cleared the selection.
     const lastModel = useRef(selectedModel);
@@ -85,7 +86,7 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
         lastModel.current = selectedModel;
     }
 
-    const session: ChatSession = {latest, pendingReplyId, setChatLog, setIsLLMResponding, setMessage, setContextUsage};
+    const session: ChatSession = {latest, pendingReplyId, stopReply, setChatLog, setIsLLMResponding, setMessage, setContextUsage};
     const {startCommandRun, cancelCommandRun, cancelAllCommandRuns} = useCommandRuns(
         session,
         isChatLogLoaded && isSelectedModelLoaded && isPromptMessageLoaded
@@ -121,6 +122,7 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
 
     const handleClose = () => {
         cancelAllCommandRuns();
+        stopReply.current?.();
         releaseAllFiles();
         void removeChatBoxStorage({tabId, chatBoxId});
         onRemove();

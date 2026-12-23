@@ -7,7 +7,7 @@
 
 import {Ollama, Options} from "ollama/browser";
 import {browser} from "../../../common/browser";
-import {ErrorResponse, FetchAiResponse, FetchModelResponse, Message} from "../../utils/types";
+import {FetchAiResponse, FetchModelResponse, Message} from "../../utils/types";
 import {DeleteModelResponse, FetchModelContextLengthResponse, FetchModelsResponse} from "./types";
 import {ThinkSetting} from "../../utils/llmSettings";
 import {isCloudModel} from "../../utils/modelContext";
@@ -15,6 +15,23 @@ import {withAttachedFiles} from "../../utils/attachedFiles";
 import {readAttachedFile} from "../attachedFileStore";
 import {joinThinking, splitInlineThinking} from "./inlineThinking";
 
+type ReplySettings = {think?: ThinkSetting; temperature?: number; contextWindow?: number; keepModelSystem?: boolean};
+
+const requestSettings = (model: string, {think, temperature, contextWindow}: ReplySettings): {think?: ThinkSetting; options?: Partial<Options>} => {
+    const options: Partial<Options> = {};
+
+    if (temperature !== undefined) options.temperature = temperature;
+
+    // Ollama Cloud ignores num_ctx outright (200, never applied).
+    if (contextWindow !== undefined && !isCloudModel(model)) options.num_ctx = contextWindow;
+
+    return {
+        // Never coerced: a level is the only control some models respond to. Omitted when
+        // unset, which leaves the model to its default.
+        ...(think !== undefined ? {think} : {}),
+        ...(Object.keys(options).length ? {options} : {}),
+    };
+};
 
 export class OllamaService {
     static #instance: OllamaService | null = null;
@@ -41,12 +58,14 @@ export class OllamaService {
         OllamaService.#instance = new OllamaService();
     }
 
-    getOllama = async (): Promise<Ollama> => {
-        if (!this.#ollama) {
-            const {ollamaHost}: Record<string, unknown> = await browser.storage.local.get("ollamaHost");
+    #createClient = async (fetchWith?: typeof fetch): Promise<Ollama> => {
+        const {ollamaHost}: Record<string, unknown> = await browser.storage.local.get("ollamaHost");
 
-            this.#ollama = new Ollama({host: ollamaHost as string | undefined});
-        }
+        return new Ollama({host: ollamaHost as string | undefined, fetch: fetchWith});
+    };
+
+    getOllama = async (): Promise<Ollama> => {
+        this.#ollama ??= await this.#createClient();
 
         return this.#ollama;
     };
@@ -73,37 +92,23 @@ export class OllamaService {
     async *fetchAIResponse (
         messages: Message[],
         model: string,
-        settings?: {think?: ThinkSetting; temperature?: number; contextWindow?: number; keepModelSystem?: boolean}
+        settings: ReplySettings = {},
+        signal?: AbortSignal
     ): AsyncGenerator<FetchAiResponse, void, unknown> {
         try {
-            const ollama = await this.getOllama();
-            const modelSystem = settings?.keepModelSystem && messages[0]?.role === "system" ? await this.fetchModelSystem(model) : "";
+            // The library's own abort reaches a reply only once it has begun, minutes later when the model has to load first.
+            const ollama = await this.#createClient((input, init) => fetch(input, {...init, signal}));
+            const modelSystem = settings.keepModelSystem && messages[0]?.role === "system" ? await this.fetchModelSystem(model) : "";
             const withModelSystem = modelSystem
                 ? [{...messages[0], content: `${modelSystem}\n\n${messages[0].content}`}, ...messages.slice(1)]
                 : messages;
             const updatedMessages = await Promise.all(withModelSystem.map(toOllamaMessage));
-            // Built as one object rather than two conditional `{options: ...}` spreads,
-            // which would overwrite each other key-for-key.
-            const options: Partial<Options> = {};
-
-            if (settings?.temperature !== undefined) {
-                options.temperature = settings.temperature;
-            }
-
-            // Ollama Cloud ignores num_ctx outright (200, never applied).
-            if (settings?.contextWindow !== undefined && !isCloudModel(model)) {
-                options.num_ctx = settings.contextWindow;
-            }
-
             const stream = await ollama.chat({
                 model,
                 messages: updatedMessages,
                 stream: true,
                 keep_alive: "60m",
-                // Never coerced: a level is the only control some models respond to. Omitted when
-                // unset, which leaves the model to its default.
-                ...(settings?.think !== undefined ? {think: settings.think} : {}),
-                ...(Object.keys(options).length ? {options} : {})
+                ...requestSettings(model, settings)
             });
             let fullReply = "";
             let fullThinking = "";
@@ -148,6 +153,8 @@ export class OllamaService {
                 ...(evalCount !== undefined ? {evalCount} : {})
             };
         } catch (error) {
+            if (signal?.aborted) return;
+
             console.error("Error fetching AI response:", error);
 
             yield {
@@ -241,24 +248,6 @@ export class OllamaService {
         }
     }
 
-    abortAIResponse = async (): Promise<{success: true} | ErrorResponse> => {
-        try {
-            const ollama = await this.getOllama();
-
-            ollama.abort();
-
-            return {
-                success: true
-            };
-        } catch (error) {
-            console.error("Error aborting current conversation:", error);
-
-            return {
-                success: false,
-                error: error instanceof Error ? error.message : String(error)
-            };
-        }
-    }
 }
 
 async function toOllamaMessage ({files, ...message}: Message) {

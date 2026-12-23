@@ -6,17 +6,14 @@
  ************************************************************************/
 
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
-import {MESSAGE_TYPES} from "../../../common/constants";
 import {AttachedFile, ChatMessage} from "../../utils/types";
 import {copyMessage, deleteMessage, MessageContext, resendMessage, runSuggestion, shareMessageHistory, skipSuggestion} from "./messageActions";
 
 const mocks = vi.hoisted(() => ({
-    send: vi.fn<(message: {type: string}) => Promise<unknown>>(),
     sendChat: vi.fn<(context: unknown, text: string, fromInput: boolean, files: AttachedFile[]) => Promise<void>>(),
     respondTo: vi.fn<(context: unknown, history: ChatMessage[], userMessage: ChatMessage, options: object) => void>(),
 }));
 
-vi.mock("../../privilegedAPIs/privilegedAPIs", () => ({polyfillRuntimeSendMessage: mocks.send}));
 vi.mock("./sendChat", () => ({sendChat: mocks.sendChat, respondTo: mocks.respondTo}));
 
 const REPORT: AttachedFile = {id: "f1", name: "report.txt", mimeType: "text/plain", size: 4, kind: "text"};
@@ -33,6 +30,7 @@ const LOG: ChatMessage[] = [
 const contextWith = ({isLLMResponding = false, chatLog = LOG, cancelledRun = false} = {}) => ({
     latest: {current: {chatLog, selectedModel: "llama3", models: [], llmSettingsMap: {}, modelContextMap: {}, promptMessage: ""}},
     pendingReplyId: {current: "a2" as string | undefined},
+    stopReply: {current: vi.fn()},
     setChatLog: vi.fn(),
     setIsLLMResponding: vi.fn(),
     setMessage: vi.fn(),
@@ -50,7 +48,6 @@ const edited = (context: ReturnType<typeof contextWith>) => context.editChatLog.
 
 describe("a message's actions", () => {
     beforeEach(() => {
-        mocks.send.mockReset().mockResolvedValue(undefined);
         mocks.sendChat.mockReset().mockResolvedValue(undefined);
         mocks.respondTo.mockReset();
     });
@@ -65,20 +62,20 @@ describe("a message's actions", () => {
 
         deleteMessage(asContext(context), "a2");
 
-        expect(mocks.send).toHaveBeenCalledWith({type: MESSAGE_TYPES.ABORT_AI_RESPONSE});
+        expect(context.stopReply.current).toHaveBeenCalledOnce();
         expect(context.setIsLLMResponding).toHaveBeenCalledWith(false);
         expect(context.releaseFilesOf).toHaveBeenCalledWith([LOG[4]], LOG.slice(0, 4));
         expect(edited(context).map(({id}) => id)).toEqual(["u1", "a1", "s1", "u2"]);
         expect(context.setContextUsage).toHaveBeenCalledWith({model: "", promptTokens: 0, replyTokens: 0});
     });
 
-    it("deleting a command run cancels the run without stopping Ollama's streams", () => {
+    it("deleting a command run cancels the run; there is no reply to stop yet", () => {
         const context = contextWith({isLLMResponding: true, cancelledRun: true});
 
         deleteMessage(asContext(context), "a2");
 
         expect(context.cancelCommandRun).toHaveBeenCalledWith("a2");
-        expect(mocks.send).not.toHaveBeenCalled();
+        expect(context.stopReply.current).not.toHaveBeenCalled();
         expect(context.setIsLLMResponding).toHaveBeenCalledWith(false);
     });
 
@@ -87,7 +84,7 @@ describe("a message's actions", () => {
 
         deleteMessage(asContext(context), "u2");
 
-        expect(mocks.send).not.toHaveBeenCalled();
+        expect(context.stopReply.current).not.toHaveBeenCalled();
         expect(context.setIsLLMResponding).not.toHaveBeenCalled();
         expect(edited(context).map(({id}) => id)).toEqual(["u1", "a1", "s1", "a2"]);
     });

@@ -12,13 +12,14 @@ import type {ChatSession} from "./session";
 
 type Connect = {data: MessageData["fetchAIResponse"]; onMessage: (response: FetchAiResponse) => void; onDisconnect: () => void};
 
-const connect = vi.hoisted(() => vi.fn<(params: Connect) => void>());
+const connect = vi.hoisted(() => vi.fn<(params: Connect) => () => void>());
 
 vi.mock("../../privilegedAPIs/privilegedAPIs", () => ({polyfillRuntimeConnect: connect}));
 
 const session = () => ({
     latest: {current: {chatLog: [], selectedModel: "llama3", models: [], llmSettingsMap: {gemma: {temperature: 0.2}}, modelContextMap: {}, promptMessage: ""}},
     pendingReplyId: {current: undefined as string | undefined},
+    stopReply: {current: undefined as (() => void) | undefined},
     setChatLog: vi.fn(),
     setIsLLMResponding: vi.fn(),
     setMessage: vi.fn(),
@@ -62,6 +63,15 @@ describe("streaming a reply", () => {
         expect(chat.setChatLog).toHaveBeenLastCalledWith({text: "Hello", thinking: undefined, messageId: "reply-1"}, true);
         expect(chat.setIsLLMResponding).toHaveBeenCalledWith(false);
         expect(chat.setContextUsage).toHaveBeenCalledWith({model: "llama3", promptTokens: 50, replyTokens: 9});
+    });
+
+    it("keeps what stops the reply", () => {
+        const close = vi.fn();
+
+        connect.mockReturnValueOnce(close);
+        open({clearInput: false}).chat.stopReply.current?.();
+
+        expect(close).toHaveBeenCalledOnce();
     });
 
     it("clears the token counts when the model sent none", () => {

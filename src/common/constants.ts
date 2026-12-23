@@ -15,7 +15,6 @@ export const MESSAGE_TYPES = {
     FETCH_MODEL: "fetchModel",
     FETCH_MODEL_CONTEXT_LENGTH: "fetchModelContextLength",
     FETCH_AI_RESPONSE: "fetchAIResponse",
-    ABORT_AI_RESPONSE: "abortAIResponse",
     CAPTURE_HTML: "captureHtml",
     DELETE_MODEL: "deleteModel",
     CAPTURE_VISIBLE_TAB: "captureVisibleTab",

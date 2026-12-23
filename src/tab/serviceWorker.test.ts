@@ -11,7 +11,13 @@ import "./serviceWorker";
 
 type Respond = (response?: unknown) => void;
 
-type Port = {name: string; onMessage: {addListener: (listener: (data: unknown) => void) => void}; postMessage: (part: unknown) => void; disconnect: () => void};
+type Port = {
+    name: string;
+    onMessage: {addListener: (listener: (data: unknown) => void) => void};
+    onDisconnect: {addListener: (listener: () => void) => void};
+    postMessage: (part: unknown) => void;
+    disconnect: () => void;
+};
 
 type Listeners = {
     message: (request: unknown, sender: unknown, respond: Respond) => unknown;
@@ -27,7 +33,6 @@ const mocks = vi.hoisted(() => ({
         fetchModels: vi.fn(),
         deleteModel: vi.fn(),
         fetchModelContextLength: vi.fn(),
-        abortAIResponse: vi.fn(),
         fetchAIResponse: vi.fn(),
         pullModel: vi.fn(),
     },
@@ -107,7 +112,6 @@ describe("the service worker", () => {
         [MESSAGE_TYPES.FETCH_MODELS, mocks.ollama.fetchModels, {}, []],
         [MESSAGE_TYPES.DELETE_MODEL, mocks.ollama.deleteModel, {model: "llama"}, ["llama"]],
         [MESSAGE_TYPES.FETCH_MODEL_CONTEXT_LENGTH, mocks.ollama.fetchModelContextLength, {model: "llama"}, ["llama"]],
-        [MESSAGE_TYPES.ABORT_AI_RESPONSE, mocks.ollama.abortAIResponse, {}, []],
         [MESSAGE_TYPES.FETCH_COMMANDS, mocks.agenticSignal.fetchCommands, {}, []],
         [MESSAGE_TYPES.CHECK_COMMAND, mocks.agenticSignal.checkCommand, {job: "j1"}, ["j1"]],
         [MESSAGE_TYPES.CANCEL_COMMAND, mocks.agenticSignal.cancelCommand, {job: "j1"}, ["j1"]],
@@ -235,7 +239,13 @@ describe("the service worker", () => {
 
     describe("streams over a port", () => {
         const openPort = (name: string) => {
-            const port = {name, onMessage: {addListener: vi.fn<(listener: (data: unknown) => void) => void>()}, postMessage: vi.fn(), disconnect: vi.fn()};
+            const port = {
+                name,
+                onMessage: {addListener: vi.fn<(listener: (data: unknown) => void) => void>()},
+                onDisconnect: {addListener: vi.fn<(listener: () => void) => void>()},
+                postMessage: vi.fn(),
+                disconnect: vi.fn(),
+            };
 
             mocks.listeners.connect(port);
 
@@ -258,7 +268,7 @@ describe("the service worker", () => {
             mocks.ollama.fetchAIResponse.mockReturnValue(chunks({reply: "Hel"}, {reply: "lo", final: true}));
             await receive({type: MESSAGE_TYPES.FETCH_AI_RESPONSE, model: "llama", messages: [{role: "user", content: "hi"}], think: false});
 
-            expect(mocks.ollama.fetchAIResponse).toHaveBeenCalledWith([{role: "user", content: "hi"}], "llama", expect.objectContaining({think: false}));
+            expect(mocks.ollama.fetchAIResponse).toHaveBeenCalledWith([{role: "user", content: "hi"}], "llama", expect.objectContaining({think: false}), expect.any(AbortSignal));
             expect(port.postMessage.mock.calls).toEqual([[{reply: "Hel"}], [{reply: "lo", final: true}]]);
             expect(port.disconnect).toHaveBeenCalled();
         });
@@ -273,6 +283,20 @@ describe("the service worker", () => {
 
             expect(port.postMessage).toHaveBeenCalledWith({error: "model not found"});
             expect(port.disconnect).toHaveBeenCalled();
+        });
+
+        it("stops the reply when its port closes, and posts nothing more to it", async () => {
+            const {port, receive} = openPort(MESSAGE_TYPES.FETCH_AI_RESPONSE);
+
+            mocks.ollama.fetchAIResponse.mockImplementation(async function* (...args: unknown[]) {
+                yield {reply: "Hel"};
+                port.onDisconnect.addListener.mock.calls[0][0]();
+                expect((args[3] as AbortSignal).aborted).toBe(true);
+                yield {reply: "Hello"};
+            });
+            await receive({type: MESSAGE_TYPES.FETCH_AI_RESPONSE, model: "llama", messages: [{role: "user", content: "hi"}]});
+
+            expect(port.postMessage.mock.calls).toEqual([[{reply: "Hel"}]]);
         });
 
         it("posts a model download's progress, then closes the port", async () => {

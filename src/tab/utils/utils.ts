@@ -13,6 +13,7 @@ export const prefixChatBoxId = (chatBoxId: string): string => `chat-box-${chatBo
 
 export const generateUniqueId = (): string => `${Date.now()}-${Math.random()}`;
 
+/** Returns what closes the port. Closing it from here doesn't call `onDisconnect`. */
 export const runtimeConnect = <D extends keyof MessageData>({name, data, onMessage, onDisconnect}: RuntimeConnectParams<D>) => {
     const port = browser.runtime.connect({name});
 
@@ -32,4 +33,6 @@ export const runtimeConnect = <D extends keyof MessageData>({name, data, onMessa
             if(onDisconnect) onDisconnect();
         }
     });
+
+    return () => port.disconnect();
 }

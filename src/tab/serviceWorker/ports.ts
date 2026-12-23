@@ -13,13 +13,16 @@ import {isFetchAiResponseMessageData, isFetchModelMessageData, MessageData} from
 const KEEP_ALIVE_MS = 20000;
 
 // Each part goes out as it arrives; an error goes out as the last part, and the port closes either way.
-const streamTo = async (port: chrome.runtime.Port, parts: () => AsyncIterable<unknown>) => {
+const streamTo = async (port: chrome.runtime.Port, parts: () => AsyncIterable<unknown>, signal?: AbortSignal) => {
+    // A closed port refuses a part that was already on its way.
+    const post = (part: unknown) => { if (!signal?.aborted) port.postMessage(part); };
+
     try {
         for await (const part of parts()) {
-            port.postMessage(part);
+            post(part);
         }
     } catch (error) {
-        port.postMessage({error: error instanceof Error ? error.message : String(error)});
+        post({error: error instanceof Error ? error.message : String(error)});
     } finally {
         port.disconnect();
     }
@@ -28,12 +31,21 @@ const streamTo = async (port: chrome.runtime.Port, parts: () => AsyncIterable<un
 type ReplyRequest = MessageData[typeof MESSAGE_TYPES.FETCH_AI_RESPONSE];
 
 const streamReply = async (port: chrome.runtime.Port, {messages, model, think, temperature, contextWindow, keepModelSystem}: ReplyRequest) => {
+    const stop = new AbortController();
+
+    // Nobody reads the reply any more: its page was reloaded or left, its chat box closed, or its message deleted.
+    port.onDisconnect.addListener(() => stop.abort());
+
     // Chrome stops the worker 30 s after its last event or extension API call, even mid-fetch, and Ollama
     // can take longer than that to send its first token (loading a model, reading an image).
     const keepAlive = setInterval(() => { void browser.runtime.getPlatformInfo(); }, KEEP_ALIVE_MS);
 
     try {
-        await streamTo(port, () => OllamaService.getInstance().fetchAIResponse(messages, model, {think, temperature, contextWindow, keepModelSystem}));
+        await streamTo(
+            port,
+            () => OllamaService.getInstance().fetchAIResponse(messages, model, {think, temperature, contextWindow, keepModelSystem}, stop.signal),
+            stop.signal
+        );
     } finally {
         clearInterval(keepAlive);
         console.log("Port disconnected");

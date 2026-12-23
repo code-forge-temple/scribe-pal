@@ -5,8 +5,7 @@
  *    See the LICENSE file in the project root for more information.    *
  ************************************************************************/
 
-import {EXTENSION_NAME, MESSAGE_TYPES} from "../../../common/constants";
-import {polyfillRuntimeSendMessage} from "../../privilegedAPIs/privilegedAPIs";
+import {EXTENSION_NAME} from "../../../common/constants";
 import {latestSentFiles} from "../../utils/attachedFiles";
 import {ATTACHED_TAG} from "../../utils/constants";
 import {withoutStraySwitches} from "../../utils/modelSwitch";
@@ -74,9 +73,8 @@ export const deleteMessage = (context: MessageContext, messageId: string) => {
     const isPendingReply = context.isLLMResponding && messageId === context.pendingReplyId.current;
     const cancelledRun = context.cancelCommandRun(messageId);
 
-    // Ollama's abort stops every stream of the extension, other chat boxes' too: only for the reply in progress.
     if (isPendingReply && !cancelledRun) {
-        void polyfillRuntimeSendMessage({type: MESSAGE_TYPES.ABORT_AI_RESPONSE});
+        context.stopReply.current?.();
     }
 
     if (isPendingReply || cancelledRun) {
