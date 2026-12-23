@@ -25,6 +25,7 @@ import {useCommandList} from "./hooks/useCommandList";
 import {useModelList} from "./hooks/useModelList";
 import {useCommandRuns} from "./hooks/useCommandRuns";
 import {useChatBoxFrame} from "./hooks/useChatBoxFrame";
+import {useInterruptedReplies} from "./hooks/useInterruptedReplies";
 import type {ChatSession, ChatState} from "./session";
 import {sendChat} from "./sendChat";
 import {copyMessage, deleteMessage, MessageContext, resendMessage, runSuggestion, shareMessageHistory, skipSuggestion} from "./messageActions";
@@ -89,6 +90,8 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
         session,
         isChatLogLoaded && isSelectedModelLoaded && isPromptMessageLoaded
     );
+
+    useInterruptedReplies(session, isChatLogLoaded);
 
     const context: MessageContext = {
         ...session,
