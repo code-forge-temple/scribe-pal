@@ -1,3 +1,154 @@
+// The shadow DOM's `all: unset` takes from every element the look the browser gives it, its display too: a table's cells
+// ran together as text, and bold, headings and lists read as plain text.
+.markdown {
+    display: block;
+    // The chat keeps its messages' line breaks; between blocks, those would add empty lines.
+    white-space: normal;
+
+    p,
+    h1,
+    h2,
+    h3,
+    h4,
+    h5,
+    h6,
+    ul,
+    ol,
+    blockquote,
+    hr,
+    section,
+    .pre-block,
+    .table-scroll {
+        display: block;
+        margin: 0 0 8px 0;
+    }
+
+    > :last-child,
+    li > :last-child,
+    blockquote > :last-child {
+        margin-bottom: 0;
+    }
+
+    h1,
+    h2,
+    h3,
+    h4,
+    h5,
+    h6 {
+        margin-top: 12px;
+        font-weight: bold;
+    }
+
+    > :first-child {
+        margin-top: 0;
+    }
+
+    h1 {
+        font-size: 1.35em;
+    }
+
+    h2 {
+        font-size: 1.2em;
+    }
+
+    h3 {
+        font-size: 1.1em;
+    }
+
+    strong {
+        font-weight: bold;
+    }
+
+    em {
+        font-style: italic;
+    }
+
+    del {
+        text-decoration: line-through;
+    }
+
+    ul,
+    ol {
+        padding-left: 28px;
+        // Back to the browser's, `start` included: without it, Firefox counts a nested list's items in the outer one.
+        counter-reset: revert-layer;
+    }
+
+    ul {
+        list-style: disc;
+    }
+
+    ol {
+        list-style: decimal;
+    }
+
+    ul ul {
+        list-style: circle;
+    }
+
+    li {
+        display: list-item;
+        margin: 2px 0;
+    }
+
+    .task-list-item {
+        list-style: none;
+    }
+
+    // Where the bullet would be.
+    input[type="checkbox"] {
+        appearance: auto;
+        margin: 0 6px 0 -20px;
+    }
+
+    blockquote {
+        padding-left: 10px;
+        border-left: 3px solid #ccc;
+        color: #555;
+    }
+
+    hr {
+        margin: 12px 0;
+        border-top: 1px solid #ccc;
+    }
+
+    sup {
+        font-size: 0.75em;
+        vertical-align: super;
+    }
+
+    // Not a highlighted block's: that one brings its own style.
+    :not(pre) > code {
+        padding: 1px 4px;
+        border-radius: 3px;
+        background: #ececec;
+        font-family: monospace;
+        font-size: 0.9em;
+    }
+
+    // A fenced block without a language.
+    .pre-block > code {
+        display: block;
+        padding: 8px 10px;
+        white-space: pre-wrap;
+    }
+}
+
+.dark-theme .markdown {
+    blockquote {
+        border-left-color: #555;
+        color: #bbb;
+    }
+
+    hr {
+        border-top-color: #555;
+    }
+
+    :not(pre) > code {
+        background: rgba(255, 255, 255, 0.12);
+    }
+}
+
 .code-wrapper {
     display: flex;
     position: relative;
@@ -17,14 +168,10 @@
     }
 }
 
-// The shadow DOM's `all: unset` leaves a table no display of its own: its cells would run together as text.
 .table-scroll {
-    display: block;
-    margin: 8px 0;
     overflow-x: auto;
     // The wheel over a table still scrolls the chat.
     overscroll-behavior: contain auto;
-    white-space: normal;
 
     table {
         display: table;

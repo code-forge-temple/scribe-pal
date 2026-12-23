@@ -66,8 +66,11 @@ const restoreModels = async () => {
 
 test("the system prompt holds the user's prompt, the commands and the time note; messages are stamped", async () => {
     // A message sent before the command list arrives has no commands section: wait until the / menu lists one.
-    await suite.app.type("/", {escape: false});
-    await expect.poll(() => suite.app.texts(byClass("chat-input-suggestion-value")), "the command list to arrive").toContain("/research");
+    // While several browsers start at once, the first request can miss its 5 s limit: typing the / anew asks again.
+    await expect(async () => {
+        await suite.app.type("/", {escape: false});
+        await expect.poll(() => suite.app.texts(byClass("chat-input-suggestion-value")), {timeout: 6000}).toContain("/research");
+    }, "the command list to arrive").toPass({timeout: 40000});
     await suite.app.type("");
     suite.backend.replies.push("Here is what I know.\n\n```command\n/research solid-state batteries\n```");
     await suite.app.send("hello");

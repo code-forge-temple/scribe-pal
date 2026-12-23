@@ -10,6 +10,7 @@ import ReactMarkdown, {ExtraProps} from "react-markdown";
 import remarkGfm from "remark-gfm";
 import SyntaxHighlighter from "react-syntax-highlighter/dist/esm/prism";
 import oneDark from "react-syntax-highlighter/dist/esm/styles/prism/one-dark";
+import {keepLineBreaks} from "./keepLineBreaks";
 import styles from "./MarkdownRenderer.scss?inline";
 import {withShadowStyles} from "../../utils/withShadowStyles";
 
@@ -62,7 +63,7 @@ const CodeBlock: FC<CodeBlockProps> = React.memo(({inline, className, children, 
     return <code className={className} style={style} {...props}>{children}</code>;
 });
 
-const PreBlock: FC<any> = React.memo(({children, ...props}) => <div {...props}>{children}</div>);
+const PreBlock: FC<{children?: ReactNode}> = React.memo(({children}) => <div className="pre-block">{children}</div>);
 
 // A new tab: in this one, the link would take the page away, and the chat box with it.
 const Link: FC<React.ComponentPropsWithoutRef<"a"> & ExtraProps> = React.memo(({href, children, ...props}) => {
@@ -88,15 +89,17 @@ export const MarkdownRenderer = withShadowStyles(React.memo(({content, codeBlock
 
     return (
         <CodeBlockRendererContext.Provider value={codeBlockRenderer}>
-            <ReactMarkdown
-                remarkPlugins={[remarkGfm]}
-                urlTransform={(url: string) =>
-                    url.startsWith("data:") ? url : url
-                }
-                components={components}
-            >
-                {content}
-            </ReactMarkdown>
+            <div className="markdown">
+                <ReactMarkdown
+                    remarkPlugins={[remarkGfm, keepLineBreaks]}
+                    urlTransform={(url: string) =>
+                        url.startsWith("data:") ? url : url
+                    }
+                    components={components}
+                >
+                    {content}
+                </ReactMarkdown>
+            </div>
         </CodeBlockRendererContext.Provider>
     );
 }), styles);

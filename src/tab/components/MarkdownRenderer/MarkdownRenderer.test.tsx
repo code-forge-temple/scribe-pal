@@ -29,6 +29,19 @@ describe("a reply's Markdown", () => {
         for (const link of screen.getAllByRole("link")) expect(link).not.toHaveAttribute("target");
     });
 
+    it("keeps a line break in a paragraph and in a list item, once, forced or not", () => {
+        const {container} = render(<MarkdownRenderer content={"One\ntwo  \nthree\n\n1. **Title**\n   text\n2. plain"} />);
+
+        expect(container.querySelector("p")?.innerHTML.replaceAll("\n", "")).toBe("One<br>two<br>three");
+        expect(container.querySelector("li")?.innerHTML.replaceAll("\n", "")).toBe("<strong>Title</strong><br>text");
+    });
+
+    it("leaves a code block's lines alone", () => {
+        const {container} = render(<MarkdownRenderer content={"```\nline one\nline two\n```"} />);
+
+        expect(container.querySelector("code")?.textContent).toBe("line one\nline two\n");
+    });
+
     it("puts a table in a box of its own, which scrolls when the table is wider than the chat", () => {
         render(<MarkdownRenderer content={"| Trial | Enrolment |\n|---|--:|\n| NCT05035095 | 1407 |"} />);
 
