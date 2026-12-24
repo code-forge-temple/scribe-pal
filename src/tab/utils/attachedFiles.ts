@@ -106,7 +106,15 @@ export const mimeTypeFor = (name: string, kind: FileKind, browserType: string): 
     return browserType || "application/octet-stream";
 };
 
-export const base64ToBytes = (base64: string): Uint8Array => Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
+export const base64ToBytes = (base64: string): Uint8Array => {
+    const binary = atob(base64);
+    const bytes = new Uint8Array(binary.length);
+
+    // Not Uint8Array.from with a callback, which takes seconds for a file of 26 MB.
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+
+    return bytes;
+};
 
 // A few bytes past the sniffed start, so a longer file is decoded as a stream: a character cut off there isn't an error.
 const SNIFF_BASE64_CHARS = Math.ceil((TEXT_SNIFF_BYTES + 4) / 3) * 4;

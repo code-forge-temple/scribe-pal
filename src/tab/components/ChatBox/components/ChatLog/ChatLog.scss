@@ -6,11 +6,6 @@
     background: white;
     overflow-y: auto;
 
-    img {
-        max-width: 100%;
-        height: auto;
-    }
-
     .chat-message {
         display: flex;
         flex-direction: column;
@@ -94,25 +89,6 @@
         font-size: 12px;
         font-style: italic;
     }
-
-    a {
-        all: unset;
-        color: #0066cc;
-        text-decoration: none;
-        cursor: pointer;
-
-        &:hover {
-            text-decoration: underline;
-        }
-
-        &:visited {
-            color: vars.$default-highlight-color;
-        }
-
-        &:active {
-            color: #cc0000;
-        }
-    }
 }
 
 .scroll-to-end {
@@ -155,14 +131,6 @@
                         color: vars.$default-hover-color;
                     }
                 }
-            }
-        }
-
-        a {
-            color: #6cb2ff;
-
-            &:visited {
-                color: #c58af9;
             }
         }
 

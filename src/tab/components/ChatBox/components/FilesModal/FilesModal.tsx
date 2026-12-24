@@ -15,6 +15,7 @@ import DeleteFileSvg from '../../../../assets/bin-full.svg';
 import SpinnerSvg from '../../../../assets/refresh-double.svg';
 import {Tooltip} from "../Tooltip";
 import {SaveOrCloseLabel} from "../SaveOrCloseLabel";
+import {TextPreview} from "./components/TextPreview";
 
 type FilesDialogProps = {
     files: AttachedFile[];
@@ -100,7 +101,7 @@ const FilePreview = ({file}: {file: AttachedFile | null}) => {
 
     if (!content) return <div className="file-preview"><Loading /></div>;
 
-    return <textarea className="textarea" name="fileContent" aria-label="File content" value={text} readOnly={true} />;
+    return <TextPreview key={file.id} name={file.name} text={text} />;
 };
 
 const FilesDialog = ({files, selectedId, readOnly = false, onSelect, onUpdate}: FilesDialogProps) => {

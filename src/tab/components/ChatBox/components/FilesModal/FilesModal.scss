@@ -4,13 +4,16 @@
 
 .attached-files-modal {
     @include mixins.modal-window;
+    width: 925px;
+    max-width: 100%;
 
     .contents {
         display: flex;
-        height: 300px;
+        height: 60vh;
 
         .list-group {
-            width: 300px;
+            flex: 0 1 300px;
+            min-width: 0;
             display: flex;
             flex-direction: column;
             padding: 0;
@@ -31,12 +34,11 @@
                 border-radius: vars.$default-border-radius;
 
                 .file-name {
-                    display: inline-block;
-                    max-width: 230px;
+                    display: block;
+                    min-width: 0;
                     white-space: nowrap;
                     overflow: hidden;
                     text-overflow: ellipsis;
-                    vertical-align: middle;
                 }
 
                 .delete-file {
@@ -44,7 +46,7 @@
                     display: block;
                     height: 22px;
                     width: auto;
-                    margin-right: 5px;
+                    margin: 0 5px;
                     cursor: pointer;
                 }
 
@@ -67,7 +69,8 @@
 
         .textarea {
             @include mixins.main-textarea;
-            width: 600px;
+            flex: 1 1 600px;
+            min-width: 0;
             height: auto;
             white-space: pre-wrap;
         }
@@ -77,12 +80,13 @@
             display: flex;
             flex-direction: column;
             gap: 10px;
-            width: 600px;
+            flex: 1 1 600px;
+            min-width: 0;
             height: auto;
             overflow: auto;
             font-family: inherit;
 
-            img {
+            > img {
                 display: block;
                 max-width: 100%;
                 margin: auto;
@@ -120,7 +124,7 @@
             }
 
             dd,
-            p {
+            > p {
                 display: block;
                 margin: 0;
             }

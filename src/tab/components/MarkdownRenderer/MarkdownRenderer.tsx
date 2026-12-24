@@ -8,11 +8,11 @@
 import React, {useState, useCallback, useMemo, FC, ReactNode, createContext, useContext} from "react";
 import ReactMarkdown, {ExtraProps} from "react-markdown";
 import remarkGfm from "remark-gfm";
-import SyntaxHighlighter from "react-syntax-highlighter/dist/esm/prism";
-import oneDark from "react-syntax-highlighter/dist/esm/styles/prism/one-dark";
+import {findPlace} from "./findPlace";
 import {keepLineBreaks} from "./keepLineBreaks";
 import styles from "./MarkdownRenderer.scss?inline";
 import {withShadowStyles} from "../../utils/withShadowStyles";
+import {HighlightedCode} from "../HighlightedCode";
 
 // Draws a fenced block given its text and language, or returns undefined to leave it code.
 export type CodeBlockRenderer = (code: string, language: string) => ReactNode | undefined;
@@ -20,6 +20,8 @@ export type CodeBlockRenderer = (code: string, language: string) => ReactNode | 
 interface MarkdownRendererProps {
     content: string;
     codeBlockRenderer?: CodeBlockRenderer;
+    /** A file's lines are often wrapped at a width; a model's are meant. */
+    joinsLines?: boolean;
 }
 
 // Through context, not `components`: a new entry there is a new component type, which remounts every block.
@@ -53,9 +55,7 @@ const CodeBlock: FC<CodeBlockProps> = React.memo(({inline, className, children, 
                 <button className="copy-button" onClick={handleCopy}>
                     {copied ? "Copied" : "Copy"}
                 </button>
-                <SyntaxHighlighter style={oneDark} language={match[1]} {...props}>
-                    {codeString}
-                </SyntaxHighlighter>
+                <HighlightedCode code={codeString} language={match[1]} />
             </div>
         );
     }
@@ -69,17 +69,29 @@ const PreBlock: FC<{children?: ReactNode}> = React.memo(({children}) => <div cla
 const Link: FC<React.ComponentPropsWithoutRef<"a"> & ExtraProps> = React.memo(({href, children, ...props}) => {
     delete props.node;
 
-    // A footnote's link goes to a place in the reply.
-    const newTab = href?.startsWith("#") ? {} : {target: "_blank", rel: "noopener noreferrer"};
+    if (!href?.startsWith("#")) return <a href={href} target="_blank" rel="noopener noreferrer" {...props}>{children}</a>;
 
-    return <a href={href} {...newTab} {...props}>{children}</a>;
+    // The browser would look for the place in the page, not in this text, and change the page's address.
+    const goToPlace = (event: React.MouseEvent<HTMLAnchorElement>) => {
+        const text = event.currentTarget.closest(".markdown");
+
+        event.preventDefault();
+
+        if (text) findPlace(text, decodeURIComponent(href.slice(1)))?.scrollIntoView();
+    };
+
+    return <a href={href} onClick={goToPlace} {...props}>{children}</a>;
 });
 
 const Table: FC<React.ComponentPropsWithoutRef<"table"> & ExtraProps> = React.memo(({children}) => (
     <div className="table-scroll"><table>{children}</table></div>
 ));
 
-export const MarkdownRenderer = withShadowStyles(React.memo(({content, codeBlockRenderer}:MarkdownRendererProps) => {
+const CHAT_PLUGINS = [remarkGfm, keepLineBreaks];
+
+const FILE_PLUGINS = [remarkGfm];
+
+export const MarkdownRenderer = withShadowStyles(React.memo(({content, codeBlockRenderer, joinsLines = false}:MarkdownRendererProps) => {
     const components = useMemo(() => ({
         pre: PreBlock,
         code: CodeBlock,
@@ -91,7 +103,7 @@ export const MarkdownRenderer = withShadowStyles(React.memo(({content, codeBlock
         <CodeBlockRendererContext.Provider value={codeBlockRenderer}>
             <div className="markdown">
                 <ReactMarkdown
-                    remarkPlugins={[remarkGfm, keepLineBreaks]}
+                    remarkPlugins={joinsLines ? FILE_PLUGINS : CHAT_PLUGINS}
                     urlTransform={(url: string) =>
                         url.startsWith("data:") ? url : url
                     }

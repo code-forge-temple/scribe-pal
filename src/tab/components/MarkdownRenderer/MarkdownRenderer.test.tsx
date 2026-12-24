@@ -7,8 +7,8 @@
 // @vitest-environment jsdom
 
 import React from "react";
-import {describe, expect, it} from "vitest";
-import {render, screen} from "@testing-library/react";
+import {describe, expect, it, vi} from "vitest";
+import {fireEvent, render, screen} from "@testing-library/react";
 import {MarkdownRenderer} from "./MarkdownRenderer";
 
 describe("a reply's Markdown", () => {
@@ -27,6 +27,26 @@ describe("a reply's Markdown", () => {
         render(<MarkdownRenderer content={"A claim[^1].\n\n[^1]: Its source."} />);
 
         for (const link of screen.getAllByRole("link")) expect(link).not.toHaveAttribute("target");
+    });
+
+    it("follows a link to a footnote or a heading in the text itself, and leaves the page's address", () => {
+        const scrolledTo: Element[] = [];
+
+        // jsdom doesn't scroll.
+        Element.prototype.scrollIntoView = vi.fn(function (this: Element) { scrolledTo.push(this); });
+        render(<MarkdownRenderer content={"[How to run it?](#how-to-run-it) [Nowhere](#nowhere) A claim[^1].\n\n## How to run it?\n\n[^1]: Its source."} />);
+
+        expect(fireEvent.click(screen.getByRole("link", {name: "How to run it?"}))).toBe(false);
+        expect(fireEvent.click(screen.getByRole("link", {name: "Nowhere"}))).toBe(false);
+        fireEvent.click(screen.getByRole("link", {name: "1"}));
+
+        expect(scrolledTo).toEqual([screen.getByRole("heading", {name: "How to run it?"}), screen.getByText("Its source.").closest("li")]);
+    });
+
+    it("draws code of a language it doesn't know as it is", () => {
+        const {container} = render(<MarkdownRenderer content={"```klingon\nqapla' = 1\n```"} />);
+
+        expect(container.querySelector("pre")?.textContent).toBe("qapla' = 1");
     });
 
     it("keeps a line break in a paragraph and in a list item, once, forced or not", () => {

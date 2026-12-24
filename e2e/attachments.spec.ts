@@ -91,11 +91,11 @@ test("a tag opens the viewer at its file, view only", async () => {
     expect.soft(await suite.app.texts(byClass("list-group-item")), "lists the message's five files").toEqual(NAMES);
     expect.soft(await suite.app.texts(byClass("selected")), "the clicked one selected").toEqual(["pic.png"]);
 
-    await suite.app.clickText(byClass("list-group-item"), "notes.md");
+    await suite.app.clickText(byClass("list-group-item"), "README");
 
     const fileContent = and(byTag("textarea"), (node) => attr(node, "name") === "fileContent");
 
-    await expect.poll(async () => suite.app.value(await suite.app.node(fileContent)), "a text file's text").toBe(MD_TEXT);
+    await expect.poll(async () => suite.app.value(await suite.app.node(fileContent)), "a text file's text").toBe("Read me first.\n");
 
     await suite.app.clickText(byClass("list-group-item"), "report.pdf");
     await expect.poll(async () => (await suite.app.texts(byClass("file-preview"))).join(" "), "another file's type and size")

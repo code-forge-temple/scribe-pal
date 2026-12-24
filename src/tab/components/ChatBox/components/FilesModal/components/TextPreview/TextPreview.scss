@@ -1,0 +1,39 @@
+@use "../../../../../../styles/mixins.scss" as mixins;
+
+.attached-files-modal .contents {
+    .table-preview {
+        // Or the header, which stays at the top while the rows scroll, would let them show above it.
+        padding-top: 0;
+
+        table {
+            @include mixins.data-table;
+            width: auto;
+        }
+
+        thead {
+            position: sticky;
+            top: 0;
+        }
+
+        th,
+        td {
+            max-width: 24em;
+            white-space: pre-wrap;
+        }
+
+        .table-cut {
+            padding-top: 8px;
+            color: #888;
+            font-size: 12px;
+        }
+    }
+
+    .code-preview {
+        padding: 0;
+        background: #282c34;
+    }
+}
+
+.dark-theme .attached-files-modal .contents .table-preview table {
+    @include mixins.data-table-dark;
+}

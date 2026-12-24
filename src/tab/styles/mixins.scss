@@ -45,3 +45,47 @@
     color: black;
     font-family: monospace;
 }
+
+// For a `table`: the shadow DOM's `all: unset` takes its display too.
+@mixin data-table {
+    display: table;
+    border-collapse: collapse;
+
+    thead {
+        display: table-header-group;
+        background: #f2f2f2;
+    }
+
+    tbody {
+        display: table-row-group;
+    }
+
+    tr {
+        display: table-row;
+    }
+
+    th,
+    td {
+        display: table-cell;
+        padding: 4px 8px;
+        border: 1px solid #ddd;
+        vertical-align: top;
+        // Whole words: a table too wide for its place scrolls instead of breaking them.
+        overflow-wrap: normal;
+    }
+
+    th {
+        font-weight: 600;
+    }
+}
+
+@mixin data-table-dark {
+    thead {
+        background: #3a3a3a;
+    }
+
+    th,
+    td {
+        border-color: rgba(255, 255, 255, 0.15);
+    }
+}

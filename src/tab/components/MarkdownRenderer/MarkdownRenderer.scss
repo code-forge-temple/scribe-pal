@@ -1,3 +1,6 @@
+@use "../../styles/mixins.scss" as mixins;
+@use "../../styles/variables.scss" as vars;
+
 // The shadow DOM's `all: unset` takes from every element the look the browser gives it, its display too: a table's cells
 // ran together as text, and bold, headings and lists read as plain text.
 .markdown {
@@ -53,6 +56,28 @@
 
     h3 {
         font-size: 1.1em;
+    }
+
+    a {
+        color: #0066cc;
+        cursor: pointer;
+
+        &:hover {
+            text-decoration: underline;
+        }
+
+        &:visited {
+            color: vars.$default-highlight-color;
+        }
+
+        &:active {
+            color: #cc0000;
+        }
+    }
+
+    img {
+        max-width: 100%;
+        height: auto;
     }
 
     strong {
@@ -135,6 +160,14 @@
 }
 
 .dark-theme .markdown {
+    a {
+        color: #6cb2ff;
+
+        &:visited {
+            color: #c58af9;
+        }
+    }
+
     blockquote {
         border-left-color: #555;
         color: #bbb;
@@ -174,46 +207,11 @@
     overscroll-behavior: contain auto;
 
     table {
-        display: table;
-        border-collapse: collapse;
+        @include mixins.data-table;
         width: 100%;
-    }
-
-    thead {
-        display: table-header-group;
-        background: #f2f2f2;
-    }
-
-    tbody {
-        display: table-row-group;
-    }
-
-    tr {
-        display: table-row;
-    }
-
-    th,
-    td {
-        display: table-cell;
-        padding: 4px 8px;
-        border: 1px solid #ddd;
-        vertical-align: top;
-        // Whole words: a table too wide for the chat scrolls instead of breaking them.
-        overflow-wrap: normal;
-    }
-
-    th {
-        font-weight: 600;
     }
 }
 
-.dark-theme .table-scroll {
-    thead {
-        background: rgba(255, 255, 255, 0.06);
-    }
-
-    th,
-    td {
-        border-color: rgba(255, 255, 255, 0.15);
-    }
+.dark-theme .table-scroll table {
+    @include mixins.data-table-dark;
 }
