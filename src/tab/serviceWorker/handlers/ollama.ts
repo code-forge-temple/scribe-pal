@@ -21,4 +21,7 @@ export const ollamaHandlers: Record<string, MessageHandler> = {
     [MESSAGE_TYPES.FETCH_MODEL_CONTEXT_LENGTH]: ({model}, _sender, respond) => (model
         ? answerLater(respond, ollama().fetchModelContextLength(model))
         : answerNow(respond, {success: false, error: NO_MODEL})),
+    [MESSAGE_TYPES.FETCH_SEES_IMAGES]: ({model}, _sender, respond) => (model
+        ? answerLater(respond, ollama().fetchSeesImages(model))
+        : answerNow(respond, {success: false, error: NO_MODEL})),
 };

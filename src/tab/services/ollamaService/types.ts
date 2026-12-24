@@ -24,6 +24,12 @@ export type DeleteModelResponse = {
     reply: string;
 } | ErrorResponse;
 
+export type FetchSeesImagesResponse = {
+    success: true;
+    // null: Ollama doesn't say, as before 0.6.4.
+    seesImages: boolean | null;
+} | ErrorResponse;
+
 export type FetchModelContextLengthResponse = {
     success: true;
     contextLength: number | null;

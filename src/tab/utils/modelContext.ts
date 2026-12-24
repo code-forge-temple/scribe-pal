@@ -17,7 +17,8 @@ export const MODEL_CONTEXT_STORAGE_KEY = "modelContextLengths";
 export type ModelContextMap = Record<string, number | null>;
 
 // Cloud models always run at their maximum context and silently ignore `options.num_ctx`.
-export const isCloudModel = (model: string): boolean => model.endsWith("-cloud");
+// Their names end like "gpt-oss:120b-cloud" or "glm-5.3-flash:cloud".
+export const isCloudModel = (model: string): boolean => /[-:]cloud$/.test(model);
 
 export type ContextLimitSource = "override" | "cloudMax" | "assumedDefault";
 

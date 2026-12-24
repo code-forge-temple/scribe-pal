@@ -47,6 +47,8 @@ export class MockBackend {
     url = "";
     page = DEFAULT_PAGE;
     models = ["mock:latest"];
+    /** Models that see no images, among `models`: they refuse a conversation with one, as in Ollama. */
+    blindModels: string[] = [];
     modelSystemPrompts: Record<string, string> = {};
     tagsFail = false;
     readonly replies: OllamaReply[] = [];
@@ -107,11 +109,7 @@ export class MockBackend {
             return this.tagsFail ? send(500, "text/plain", "down") : json(200, {models: this.models.map((name) => ({name, model: name}))});
         }
 
-        if (path === "/api/show") {
-            const {model = ""} = JSON.parse(body || "{}") as {model?: string};
-
-            return json(200, {model_info: {"general.architecture": "llama", "llama.context_length": 8192}, system: this.modelSystemPrompts[model] ?? ""});
-        }
+        if (path === "/api/show") return json(200, this.describeModel(body));
 
         if (path === "/api/delete") {
             // The ollama library sends the model as `name`, the API's older field.
@@ -122,17 +120,7 @@ export class MockBackend {
             return json(200, {status: "success"});
         }
 
-        if (path === "/api/chat") {
-            this.chatBodies.push(JSON.parse(body) as OllamaChatBody);
-            response.on("close", () => { if (!response.writableEnded) this.stoppedReplies++; });
-
-            const delay = this.nextReplyDelayMs;
-
-            this.nextReplyDelayMs = 0;
-            await wait(delay);
-
-            return this.streamReply(response, this.replies.shift() ?? "ok");
-        }
+        if (path === "/api/chat") return this.chat(JSON.parse(body) as OllamaChatBody, response, json);
 
         if (path === "/workflows" || path === "/workflows/") {
             await wait(this.listingDelayMs);
@@ -167,6 +155,33 @@ export class MockBackend {
         }
 
         send(404, "text/plain", "404 page not found");
+    }
+
+    private describeModel (body: string) {
+        const {model = ""} = JSON.parse(body || "{}") as {model?: string};
+
+        return {
+            model_info: {"general.architecture": "llama", "llama.context_length": 8192},
+            capabilities: ["completion", ...(this.blindModels.includes(model) ? [] : ["vision"])],
+            system: this.modelSystemPrompts[model] ?? "",
+        };
+    }
+
+    private async chat (body: OllamaChatBody, response: http.ServerResponse, json: (status: number, value: unknown) => void) {
+        this.chatBodies.push(body);
+
+        if (this.blindModels.includes(body.model) && body.messages.some(({images}) => images?.length)) {
+            return json(400, {error: "Multimodal data provided, but model does not support multimodal requests."});
+        }
+
+        response.on("close", () => { if (!response.writableEnded) this.stoppedReplies++; });
+
+        const delay = this.nextReplyDelayMs;
+
+        this.nextReplyDelayMs = 0;
+        await wait(delay);
+
+        return this.streamReply(response, this.replies.shift() ?? "ok");
     }
 
     private async streamReply (response: http.ServerResponse, reply: OllamaReply) {

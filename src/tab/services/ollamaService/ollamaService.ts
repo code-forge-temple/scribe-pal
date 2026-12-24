@@ -8,10 +8,10 @@
 import {Ollama, Options} from "ollama/browser";
 import {browser} from "../../../common/browser";
 import {FetchAiResponse, FetchModelResponse, Message} from "../../utils/types";
-import {DeleteModelResponse, FetchModelContextLengthResponse, FetchModelsResponse} from "./types";
+import {DeleteModelResponse, FetchModelContextLengthResponse, FetchModelsResponse, FetchSeesImagesResponse} from "./types";
 import {ThinkSetting} from "../../utils/llmSettings";
 import {isCloudModel} from "../../utils/modelContext";
-import {withAttachedFiles} from "../../utils/attachedFiles";
+import {UNSEEN_IMAGE, withAttachedFiles} from "../../utils/attachedFiles";
 import {readAttachedFile} from "../attachedFileStore";
 import {joinThinking, splitInlineThinking} from "./inlineThinking";
 
@@ -89,6 +89,18 @@ export class OllamaService {
         }
     };
 
+    #messagesFor = async (model: string, messages: Message[], keepModelSystem = false) => {
+        const [modelSystem, seesImages] = await Promise.all([
+            keepModelSystem && messages[0]?.role === "system" ? this.fetchModelSystem(model) : "",
+            messages.some(hasImage) ? this.#seesImages(model) : true,
+        ]);
+        const withModelSystem = modelSystem
+            ? [{...messages[0], content: `${modelSystem}\n\n${messages[0].content}`}, ...messages.slice(1)]
+            : messages;
+
+        return Promise.all(withModelSystem.map((message) => toOllamaMessage(message, seesImages)));
+    };
+
     async *fetchAIResponse (
         messages: Message[],
         model: string,
@@ -98,14 +110,9 @@ export class OllamaService {
         try {
             // The library's own abort reaches a reply only once it has begun, minutes later when the model has to load first.
             const ollama = await this.#createClient((input, init) => fetch(input, {...init, signal}));
-            const modelSystem = settings.keepModelSystem && messages[0]?.role === "system" ? await this.fetchModelSystem(model) : "";
-            const withModelSystem = modelSystem
-                ? [{...messages[0], content: `${modelSystem}\n\n${messages[0].content}`}, ...messages.slice(1)]
-                : messages;
-            const updatedMessages = await Promise.all(withModelSystem.map(toOllamaMessage));
             const stream = await ollama.chat({
                 model,
-                messages: updatedMessages,
+                messages: await this.#messagesFor(model, messages, settings.keepModelSystem),
                 stream: true,
                 keep_alive: "60m",
                 ...requestSettings(model, settings)
@@ -219,6 +226,25 @@ export class OllamaService {
         }
     };
 
+    fetchSeesImages = async (model: string): Promise<FetchSeesImagesResponse> => {
+        try {
+            const {capabilities} = await (await this.getOllama()).show({model}) as {capabilities?: string[]};
+
+            return {success: true, seesImages: capabilities?.length ? capabilities.includes("vision") : null};
+        } catch (error) {
+            console.error("Error fetching whether the model sees images:", error);
+
+            return {success: false, error: error instanceof Error ? error.message : String(error)};
+        }
+    };
+
+    // Only a clear no keeps images from a model: Ollama refuses the whole conversation for one image such a model gets.
+    #seesImages = async (model: string): Promise<boolean> => {
+        const response = await this.fetchSeesImages(model);
+
+        return !response.success || response.seesImages !== false;
+    };
+
     async fetchModelContextLength (model: string): Promise<FetchModelContextLengthResponse> {
         try {
             const ollama = await this.getOllama();
@@ -250,26 +276,24 @@ export class OllamaService {
 
 }
 
-async function toOllamaMessage ({files, ...message}: Message) {
-    const images = extractImages(message.content);
-    const content = message.content.replace(/!\[.*?\]\(data:image\/\w+;base64,([^)]+)\)/g, "attached image");
+const INLINE_IMAGES = /!\[.*?\]\(data:image\/\w+;base64,([^)]+)\)/g;
+
+const extractImages = (content: string) => [...content.matchAll(INLINE_IMAGES)].map(([, base64]) => base64);
+
+const hasImage = ({content, files}: Message) => files?.some(({kind}) => kind === "image") || extractImages(content).length > 0;
+
+async function toOllamaMessage ({files, ...message}: Message, seesImages: boolean) {
+    const images = seesImages ? extractImages(message.content) : [];
+    const content = message.content.replace(INLINE_IMAGES, seesImages ? "attached image" : `[${UNSEEN_IMAGE}]`);
 
     if (!files?.length) return {...message, content, images};
 
-    // Named only: a large PDF's bytes mustn't be read for every message.
-    const read = await Promise.all(files.map(async (file) => ({file, base64: file.kind === "binary" ? undefined : await readAttachedFile(file.id)})));
+    const read = await Promise.all(files.map(async (file) => {
+        const isUnseen = file.kind === "image" && !seesImages;
+
+        // Named only: a large PDF's bytes mustn't be read for every message.
+        return {file, isUnseen, base64: file.kind === "binary" || isUnseen ? undefined : await readAttachedFile(file.id)};
+    }));
 
     return {...message, ...withAttachedFiles(content, read, images)};
-}
-
-function extractImages (content: string): string[] {
-    const imageRegex = /!\[.*?\]\(data:image\/\w+;base64,([^)]+)\)/g;
-    const images: string[] = [];
-    let match;
-
-    while ((match = imageRegex.exec(content)) !== null) {
-        images.push(match[1]);
-    }
-
-    return images;
 }

@@ -84,9 +84,6 @@
   "src/tab/services/ollamaService/ollamaService.ts": {
     "complexity": {
       "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
     }
   },
   "src/tab/utils/types.ts": {

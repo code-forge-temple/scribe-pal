@@ -160,6 +160,7 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
                         onViewAttachment={(files, id) => viewFile("attachmentViewer", {files, id})}
                     />
                     <ChatBoxTools
+                        modelName={selectedModel}
                         capturedText={capturedText}
                         capturedImage={capturedImage}
                         attachedFiles={attachedFiles}

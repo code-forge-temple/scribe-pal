@@ -141,7 +141,10 @@ const fencedCode = (text: string, language: string): string => {
     return `${fence}${language}\n${text}\n${fence}`;
 };
 
-export type ReadFile = {file: AttachedFile; base64?: string};
+/** `isUnseen`: an image for a model that can't see it. */
+export type ReadFile = {file: AttachedFile; base64?: string; isUnseen?: boolean};
+
+export const UNSEEN_IMAGE = "an image that isn't shown to you, because you can't see images";
 
 const fileHeading = (name: string) => `### File name "${name}"\n`;
 
@@ -149,8 +152,10 @@ const fileHeading = (name: string) => `### File name "${name}"\n`;
 export const withAttachedFiles = (text: string, files: ReadFile[], images: string[]): {content: string; images: string[]} => {
     const allImages = [...images];
     const named = text.split(ATTACHED_TAG).join(files.length === 1 ? "the attached file" : "the attached files");
-    const sections = files.map(({file, base64}) => {
+    const sections = files.map(({file, base64, isUnseen}) => {
         if (file.kind === "binary") return `${fileHeading(file.name)}[Binary attachment: ${file.name}]`;
+
+        if (isUnseen) return `${fileHeading(file.name)}[${file.name}: ${UNSEEN_IMAGE}]`;
 
         if (base64 === undefined) return `${fileHeading(file.name)}[No longer stored: ${file.name}]`;
 

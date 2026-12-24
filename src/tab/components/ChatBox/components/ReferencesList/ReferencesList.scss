@@ -7,3 +7,16 @@
     max-height: min(125px, 18vh);
     overflow-y: auto;
 }
+
+.references-note {
+    display: block;
+    margin-top: 6px;
+    color: #666;
+    font-size: 12px;
+}
+
+.dark-theme {
+    .references-note {
+        color: rgba(255, 255, 255, 0.6);
+    }
+}

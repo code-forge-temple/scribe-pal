@@ -34,7 +34,7 @@ describe("model settings", () => {
 
 describe("the context limit", () => {
     it("is a cloud model's maximum, ignoring a saved window, else the saved window, else the assumed default", () => {
-        expect(isCloudModel("gemma4:31b-cloud")).toBe(true);
+        expect(["gemma4:31b-cloud", "glm-5.3-flash:cloud", "cloud-writer:7b", "icloud"].map(isCloudModel)).toEqual([true, true, false, false]);
         expect(resolveContextLimit("gemma4:31b-cloud", {contextWindow: 4096}, 262144)).toEqual({limit: 262144, source: "cloudMax"});
         expect(resolveContextLimit("gemma4:31b-cloud", {}, undefined)).toEqual({limit: null, source: "cloudMax"});
         expect(resolveContextLimit("llama3", {contextWindow: 8192}, 131072)).toEqual({limit: 8192, source: "override"});

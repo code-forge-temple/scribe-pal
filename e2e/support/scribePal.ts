@@ -332,6 +332,8 @@ export class ScribePal {
     }
 
     async selectModel (model: string) {
+        // Choosing one that isn't listed yet selects nothing.
+        await this.node(and(byTag("option"), (node) => attr(node, "value") === model));
         await this.call(await this.node(byTag("select")), SET_SELECT_VALUE, model);
         await this.page.waitForTimeout(400);
     }

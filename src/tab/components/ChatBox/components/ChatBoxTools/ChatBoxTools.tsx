@@ -15,12 +15,14 @@ import {startCaptureImage} from "../../../../features/capture/captureImageTool";
 import {setChatsVisible} from "../../../../utils/chatVisibility";
 import {ATTACHED_TAG, CAPTURED_IMAGE_TAG, CAPTURED_TAG} from "../../../../utils/constants";
 import {AttachedFile, ChatDialog} from "../../../../utils/types";
+import {useSeesImages} from "../../hooks/useSeesImages";
 import {ReferencesList} from "../ReferencesList";
 import {Tools} from "../Tools";
 
 export type CaptureDraft = {text?: string; image?: string};
 
 type ChatBoxToolsProps = {
+    modelName: string;
     capturedText: string;
     capturedImage: string;
     attachedFiles: AttachedFile[];
@@ -39,6 +41,7 @@ type Reference = {text: string; tooltip: string; onClick: () => void; onClose: (
 const shownIf = (shown: boolean, reference: Reference) => (shown ? [reference] : []);
 
 export const ChatBoxTools = ({
+    modelName,
     capturedText,
     capturedImage,
     attachedFiles,
@@ -52,6 +55,8 @@ export const ChatBoxTools = ({
     onAttachedFilesChange,
 }: ChatBoxToolsProps) => {
     const fileInputRef = useRef<HTMLInputElement>(null);
+    const hasImage = Boolean(capturedImage) || attachedFiles.some(({kind}) => kind === "image");
+    const seesImages = useSeesImages(modelName, hasImage);
 
     const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
         const files = [...(event.target.files ?? [])];
@@ -114,7 +119,7 @@ export const ChatBoxTools = ({
                     text: name, tooltip: `Click to view ${name}`,
                     onClick: () => onViewFile(id), onClose: () => onAttachedFilesChange(attachedFiles.filter((file) => file.id !== id)),
                 })),
-            ]} />
+            ]} note={hasImage && seesImages === false ? `${modelName} can't see images: a message sends it only their names.` : undefined} />
         </>
     );
 };

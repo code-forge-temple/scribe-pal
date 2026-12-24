@@ -13,9 +13,10 @@ import {withShadowStyles} from "../../../../utils/withShadowStyles";
 
 export type ReferencesListProps = {
     list: ReferenceTagProps[];
+    note?: string;
 };
 
-export const ReferencesList = withShadowStyles(({list}:ReferencesListProps) => {
+export const ReferencesList = withShadowStyles(({list, note}:ReferencesListProps) => {
     return (
         <Group title="References">
             <div className="references-list">
@@ -26,6 +27,7 @@ export const ReferencesList = withShadowStyles(({list}:ReferencesListProps) => {
                     />
                 ))}
             </div>
+            {note && <span className="references-note" role="note">{note}</span>}
         </Group>
     );
 }, styles);
