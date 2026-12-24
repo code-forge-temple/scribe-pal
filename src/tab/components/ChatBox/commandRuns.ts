@@ -23,6 +23,7 @@ import {DEFAULT_CONTEXT_WINDOW, getModelSettings} from "../../utils/llmSettings"
 import {MESSAGE_TIME_NOTE} from "../../utils/messageTime";
 import {resolveContextLimit} from "../../utils/modelContext";
 import {ChatMessage, CommandCall, CommandMessageData, CommandResults, CommandRun} from "../../utils/types";
+import {CHARTS_PROMPT} from "./cards/chart";
 import {ROLE, stamped, systemMessage, toConversation} from "./conversation";
 import {streamReply} from "./replyStream";
 import type {ChatSession} from "./session";
@@ -61,7 +62,7 @@ const replyToCommand = (context: RunContext, messageId: string, run: CommandRun,
     const index = chatLog.findIndex((msg) => msg.id === messageId);
 
     streamReply(context, [
-        ...systemMessage(commandReplySystemPrompt(run), promptMessage, MESSAGE_TIME_NOTE),
+        ...systemMessage(commandReplySystemPrompt(run), promptMessage, MESSAGE_TIME_NOTE, CHARTS_PROMPT),
         ...toConversation(index === -1 ? chatLog : chatLog.slice(0, index)),
         {role: ROLE.USER, content: stamped(commandResults.content, commandResults.receivedAt)}
     ], messageId, {clearInput: false, model: modelFor(context, run)});

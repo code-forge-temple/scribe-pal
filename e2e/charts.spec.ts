@@ -1,0 +1,93 @@
+/************************************************************************
+ *    Copyright (C) 2026 Code Forge Temple                              *
+ *    This file is part of scribe-pal project                           *
+ *    Licensed under the GNU General Public License v3.0.               *
+ *    See the LICENSE file in the project root for more information.    *
+ ************************************************************************/
+
+import {expect, test} from "@playwright/test";
+import {byClass, byTag, DomNode} from "./support/shadowDom";
+import {openScribePal} from "./support/suite";
+
+const WEEK = {title: "Temperature", labels: ["Mon", "Tue", "Wed"], datasets: [{label: "London", data: [8, 9.5, 11]}, {label: "Tokyo", data: [12, 13, 12.5]}]};
+
+const chartBlock = (data: unknown) => `\n\n\`\`\`chart\n${JSON.stringify(data)}\n\`\`\`\n\n`;
+
+const suite = openScribePal({viewport: {width: 1400, height: 1000}, agenticSignal: true}, (backend) => {
+    backend.jobResult = "8, 9.5, 11";
+});
+
+const canvas = () => suite.app.node(byTag("canvas"));
+
+type Color = [number, number, number];
+
+const TOKYO: Color = [223, 128, 32];
+const VALUES_BOX: Color = [0, 0, 0];
+
+/** How many of the chart's pixels have about this color. Not the picture itself: its smoothed edges differ from one drawing to the next. */
+const pixelsOf = async (color: Color) => suite.app.call<number>(await canvas(), `function (color) {
+    const {data} = this.getContext("2d").getImageData(0, 0, this.width, this.height);
+    let count = 0;
+    for (let i = 0; i < data.length; i += 4) {
+        if (data[i + 3] > 150 && color.every((part, at) => Math.abs(data[i + at] - part) < 25)) count++;
+    }
+    return count;
+}`, color);
+
+const place = (node: DomNode) => suite.app.call<{top: number; bottom: number; width: number}>(node, `function () {
+    const {top, bottom, width} = this.getBoundingClientRect();
+    return {top, bottom, width};
+}`);
+
+test("the model knows it can draw, in a command's reply too, and a block it writes becomes a chart", async () => {
+    suite.backend.replies.push(`Here it is:${chartBlock(WEEK)}Tokyo is warmer.`);
+    await suite.app.send("chart this: London 8, 9.5, 11; Tokyo 12, 13, 12.5");
+
+    const painted = await suite.app.call<number>(await canvas(), `function () {
+        return this.getContext("2d").getImageData(0, 0, this.width, this.height).data.filter(Boolean).length;
+    }`);
+
+    expect.soft(suite.backend.lastChat.messages[0].content).toContain("write a ```chart block");
+    expect.soft(painted, "something is drawn").toBeGreaterThan(1000);
+    expect.soft(await suite.app.texts(byClass("chart-title"))).toEqual(["Temperature"]);
+
+    await suite.app.send("/research the weather");
+    expect.soft(suite.backend.lastChat.messages[0].content).toContain("write a ```chart block");
+});
+
+test("pointing at a chart shows its values, and a line's name hides it", async () => {
+    const [x, y] = await suite.app.centre(await canvas());
+
+    expect(await pixelsOf(VALUES_BOX)).toBe(0);
+    expect(await pixelsOf(TOKYO)).toBeGreaterThan(100);
+
+    await suite.app.page.mouse.move(x, y, {steps: 3});
+    await expect.poll(() => pixelsOf(VALUES_BOX), "the values show").toBeGreaterThan(1000);
+
+    await suite.app.page.mouse.move(5, 5);
+    await expect.poll(() => pixelsOf(VALUES_BOX), "and go again").toBe(0);
+
+    await suite.app.clickText(byTag("button"), "Tokyo");
+    await expect.poll(() => pixelsOf(TOKYO)).toBe(0);
+
+    await suite.app.clickText(byTag("button"), "Tokyo");
+    await expect.poll(() => pixelsOf(TOKYO), "a second click shows it again").toBeGreaterThan(100);
+});
+
+test("a chart widens with the chat box", async () => {
+    const {width} = await place(await canvas());
+
+    await suite.app.clickText(byClass("header-button"), "⇒");
+    await expect.poll(async () => (await place(await canvas())).width).toBeGreaterThan(width + 200);
+});
+
+test("a block that is no chart shows as code, under a note that isn't covered by it", async () => {
+    suite.backend.replies.push(`Broken:${chartBlock({labels: [1, 2], datasets: "none"})}`);
+    await suite.app.send("and now?");
+
+    const note = await place(await suite.app.node(byClass("chart-note")));
+    const code = await place((await suite.app.nodes(byTag("pre"))).at(-1)!);
+
+    expect.soft(await suite.app.texts(byClass("chart-note"))).toEqual([expect.stringContaining("This chart can't be drawn")]);
+    expect.soft(code.top).toBeGreaterThanOrEqual(note.bottom);
+});

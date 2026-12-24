@@ -15,6 +15,7 @@ import {buildCommandBody, chatCommandsPrompt, commandUnavailableText, parseComma
 import {MESSAGE_TIME_NOTE} from "../../utils/messageTime";
 import {rewoundTo} from "../../utils/modelSwitch";
 import {AttachedFile, ChatMessage, CommandCall} from "../../utils/types";
+import {CHARTS_PROMPT} from "./cards/chart";
 import {formatMessage, ROLE, systemMessage, toConversation} from "./conversation";
 import {streamReply} from "./replyStream";
 import type {ChatSession} from "./session";
@@ -56,7 +57,7 @@ const replyTo = (context: SendContext, history: ChatMessage[], userMessage: User
     // A request that brings a system message loses the model's own (its Modelfile SYSTEM). The user's Prompt has
     // always replaced it; ScribePal's notes alone mustn't.
     streamReply(context, [
-        ...systemMessage(promptMessage, commands.length ? chatCommandsPrompt(commands) : "", MESSAGE_TIME_NOTE),
+        ...systemMessage(promptMessage, commands.length ? chatCommandsPrompt(commands) : "", MESSAGE_TIME_NOTE, CHARTS_PROMPT),
         ...toConversation([...history, {sender: ROLE.USER, text: userMessage.text, sentAt, attachments: userMessage.attachments}])
     ], pendingMessageId, {clearInput, keepModelSystem: !promptMessage.trim()});
 };

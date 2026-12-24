@@ -41,7 +41,7 @@ export const HighlightedCode = ({code, language, style}: HighlightedCodeProps) =
 
     return (
         // `wrapLines` off, or a renderer of one's own turns it on.
-        <SyntaxHighlighter style={oneDark} language={language} customStyle={style} wrapLines={false} renderer={drawRows}>
+        <SyntaxHighlighter style={oneDark} language={language} customStyle={{display: "block", ...style}} wrapLines={false} renderer={drawRows}>
             {code}
         </SyntaxHighlighter>
     );

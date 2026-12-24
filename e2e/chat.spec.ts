@@ -6,6 +6,7 @@
  ************************************************************************/
 
 import {expect, test} from "@playwright/test";
+import {CHARTS_PROMPT} from "../src/tab/components/ChatBox/cards/chart/chartsPrompt";
 import type {ChatMessage} from "../src/tab/utils/types";
 import {ListingAnswer} from "./support/mockBackend";
 import {waitFor} from "./support/scribePal";
@@ -81,7 +82,7 @@ test("the system prompt holds the user's prompt, the commands and the time note;
     expect.soft(system.role).toBe("system");
     expect.soft(system.content, "the user's prompt, then the commands").toMatch(/^Answer briefly\.\n\n---\n\n## Commands you can suggest/);
     expect.soft(system.content).toContain("- /research: Researches a topic.\n- /echo: Shouts back.");
-    expect.soft(system.content.endsWith(TIME_NOTE), "then the time note").toBe(true);
+    expect.soft(system.content.endsWith(`${TIME_NOTE}\n\n${CHARTS_PROMPT}`), "then the time note and the charts").toBe(true);
     expect.soft(user.content, "the user's message stamped on a line of its own").toMatch(STAMP);
     expect.soft(user.content).toMatch(/\]\nhello$/);
     expect.soft((await suite.app.texts(byClass("chat-message"))).some((text) => /\[\w{3} \d/.test(text)), "the stamp isn't shown").toBe(false);
@@ -118,7 +119,7 @@ test("Skip sets a suggestion aside; Run sends it as the user's message and keeps
     const result = suite.backend.lastChat.messages.at(-1)!;
 
     expect.soft(system.content, "the command reply has its own prompt").toMatch(/^You are ScribePal\. You ran the workflow \/research/);
-    expect.soft(system.content.endsWith(TIME_NOTE), "and the time note").toBe(true);
+    expect.soft(system.content.endsWith(`${TIME_NOTE}\n\n${CHARTS_PROMPT}`), "and the time note and the charts").toBe(true);
     expect.soft(system.content, "and no commands section").not.toContain("## Commands");
     expect.soft(result.content, "the result reaches the model stamped with when it arrived").toMatch(STAMP);
     expect.soft(result.content).toContain("Results of /research");
@@ -375,7 +376,7 @@ for (const [answer, expected, name] of LISTING_ANSWERS) {
     });
 }
 
-test("without Agentic Signal, the system prompt is the user's prompt and the time note", async () => {
+test("without Agentic Signal, the system prompt is the user's prompt, the time note and the charts", async () => {
     await suite.app.removeStorage("agenticSignalUrl");
     await suite.app.toTab("actionAgenticSignalUpdated");
     await suite.app.type("/", {escape: false});
@@ -383,7 +384,7 @@ test("without Agentic Signal, the system prompt is the user's prompt and the tim
     await suite.app.type("");
     suite.backend.replies.push("plain");
     await suite.app.send("plain question");
-    expect(systemPrompt().content).toBe(`Answer briefly.\n\n${TIME_NOTE}`);
+    expect(systemPrompt().content).toBe(`Answer briefly.\n\n${TIME_NOTE}\n\n${CHARTS_PROMPT}`);
 });
 
 test("the model's own system prompt: replaced by the user's Prompt, first without one", async () => {
@@ -403,5 +404,5 @@ test("the model's own system prompt: replaced by the user's Prompt, first withou
 
     expect.soft(system.role).toBe("system");
     expect.soft(system.content, "without a Prompt, the model's own comes first").toMatch(/^MODEL PERSONA\.\n\n/);
-    expect.soft(system.content.endsWith(TIME_NOTE)).toBe(true);
+    expect.soft(system.content.endsWith(`${TIME_NOTE}\n\n${CHARTS_PROMPT}`)).toBe(true);
 });

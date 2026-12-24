@@ -27,6 +27,7 @@ import {parseCommandSuggestion} from '../../../../utils/agenticSignal';
 import {nextUserMessages} from '../../../../utils/modelSwitch';
 import {latestSentFiles} from '../../../../utils/attachedFiles';
 import {ATTACHED_TAG} from '../../../../utils/constants';
+import {ChartBlock} from '../../cards/chart';
 import {AttachmentTags, ViewAttachment} from '../AttachmentTags';
 
 const replyText = (msg: ChatMessage) => msg.text.replace(`${EXTENSION_NAME}: `, "");
@@ -36,6 +37,9 @@ const noAnswerNote = (msg: ChatMessage, isStreaming: boolean): string | undefine
 
     return msg.thinking ? "The reply ended while the model was still thinking." : "The model gave no answer.";
 };
+
+// A block that is drawn as something else than code: a suggested command or a chart.
+const DRAWN_BLOCK = /(```|~~~)\s*(command|chart)\b/i;
 
 const NoAnswerNote = ({note}: {note?: string}) => (note ? <span className="no-answer">{note}</span> : null);
 
@@ -135,7 +139,10 @@ export const ChatLog = withShadowStyles(({
 
         if (kept && kept.deps.every((dep, i) => dep === deps[i])) return kept.render;
 
-        const render = suggestionRenderer(msg, nextUserMessage);
+        const suggestion = suggestionRenderer(msg, nextUserMessage);
+        const render: CodeBlockRenderer = (code, language) => (language.toLowerCase() === "chart"
+            ? <ChartBlock code={code} isWriting={isResponding && !nextUserMessage} />
+            : suggestion(code, language));
 
         renderers.current.set(msg.id, {deps, render});
 
@@ -196,7 +203,7 @@ export const ChatLog = withShadowStyles(({
                             (!msg.loading || (msg.commandRun && !msg.commandResults)) && (
                                 <MarkdownRenderer
                                     content={replyText(msg)}
-                                    codeBlockRenderer={msg.sender !== "user" && /(```|~~~)\s*command/i.test(msg.text) ? rendererFor(msg, nextUser[index]) : undefined}
+                                    codeBlockRenderer={msg.sender !== "user" && DRAWN_BLOCK.test(msg.text) ? rendererFor(msg, nextUser[index]) : undefined}
                                 />
                             )
                         }

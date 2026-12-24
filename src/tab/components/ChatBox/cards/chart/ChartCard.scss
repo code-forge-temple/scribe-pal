@@ -1,0 +1,61 @@
+.chart-card {
+    display: block;
+    padding: 10px;
+    border: 1px solid #cecece;
+    border-radius: 6px;
+
+    .chart-title {
+        display: block;
+        margin-bottom: 4px;
+        font-weight: bold;
+    }
+
+    .chart-lines {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 2px 12px;
+        margin-bottom: 6px;
+
+        button {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            cursor: pointer;
+            font-size: 13px;
+
+            &:hover {
+                text-decoration: underline;
+            }
+
+            &[aria-pressed="false"] {
+                opacity: 0.5;
+                text-decoration: line-through;
+            }
+        }
+    }
+
+    .chart-line-color {
+        display: block;
+        width: 10px;
+        height: 10px;
+        border-radius: 2px;
+    }
+
+    // Chart.js sizes the canvas from it.
+    .chart-area {
+        display: block;
+        position: relative;
+        height: 220px;
+    }
+}
+
+.chart-note {
+    display: block;
+    color: #888;
+    font-size: 12px;
+    font-style: italic;
+}
+
+.dark-theme .chart-card {
+    border-color: rgba(255, 255, 255, 0.15);
+}
