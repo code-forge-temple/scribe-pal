@@ -27,7 +27,8 @@
         "react-dom": "^19.0.0",
         "react-markdown": "^10.0.1",
         "react-syntax-highlighter": "^16.1.0",
-        "remark-gfm": "^4.0.1"
+        "remark-gfm": "^4.0.1",
+        "temml": "^0.14.1"
     },
     "devDependencies": {
         "@babel/core": "^7.27.1",

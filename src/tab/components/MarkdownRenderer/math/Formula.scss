@@ -1,0 +1,37 @@
+@use "temml/dist/Temml-Local";
+
+.formula {
+    math {
+        font-size: 1.1em;
+    }
+
+    // A \ref's link: it would change the page's address.
+    a {
+        pointer-events: none;
+    }
+
+    // The library's own font isn't there, and another font's prime sits higher.
+    mo.tml-prime {
+        font-family: inherit;
+
+        // Firefox draws it right.
+        @supports not (-moz-appearance: none) {
+            transform: scale(1.5) translateY(0.27em);
+            margin: 0 0.08em;
+        }
+    }
+
+    &.display {
+        display: block;
+        padding: 6px 0;
+        // Not `overflow-x` alone, which lets it scroll up and down as well.
+        overflow: auto hidden;
+        // The wheel over a wide formula still scrolls the chat.
+        overscroll-behavior: contain auto;
+    }
+}
+
+// The numbers of an `align` go on through a reply; the library's own reset is on the page's `body`.
+.markdown {
+    counter-reset: tmlEqnNo;
+}

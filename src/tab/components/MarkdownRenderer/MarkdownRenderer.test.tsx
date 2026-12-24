@@ -68,4 +68,28 @@ describe("a reply's Markdown", () => {
         expect(screen.getByRole("table").parentElement).toHaveClass("table-scroll");
         expect(screen.getByRole("cell", {name: "1407"})).toHaveStyle({textAlign: "right"});
     });
+
+    it("draws formulas, which Markdown leaves alone, and shows one with a mistake as it is written", () => {
+        const {container} = render(<MarkdownRenderer content={"Here $a_1 * b_2 * c$ and $\\frac{1}{$ cost $5.\n\n| Norm |\n|---|\n| $|x|$ |"} />);
+        const [first, norm, ...others] = container.querySelectorAll("math");
+
+        expect(first.querySelectorAll("msub")).toHaveLength(2);
+        expect(norm.closest("td")).toHaveTextContent("|x|");
+        expect(others).toHaveLength(0);
+        expect(container.querySelector("em")).toBeNull();
+        expect(container.querySelector("p")).toHaveTextContent(/and \$\\frac\{1\}\{\$ cost \$5\.$/);
+    });
+
+    it("puts a displayed formula on lines of its own, without an empty one after it", () => {
+        const {container} = render(<MarkdownRenderer content={"So:\n$$x = 1$$\nand on.\nNext."} />);
+
+        expect(container.querySelector(".formula.display math")?.getAttribute("display")).toBe("block");
+        expect(container.querySelectorAll("br")).toHaveLength(1);
+    });
+
+    it("keeps links and images from outside out of formulas", () => {
+        const {container} = render(<MarkdownRenderer content={"$\\href{https://example.com}{x}$ $\\includegraphics{https://example.com/x.png}$"} />);
+
+        expect(container.querySelector("a, img")).toBeNull();
+    });
 });

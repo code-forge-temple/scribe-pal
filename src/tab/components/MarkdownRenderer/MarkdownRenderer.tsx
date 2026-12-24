@@ -6,10 +6,12 @@
  ************************************************************************/
 
 import React, {useState, useCallback, useMemo, FC, ReactNode, createContext, useContext} from "react";
-import ReactMarkdown, {ExtraProps} from "react-markdown";
+import ReactMarkdown, {Components, ExtraProps} from "react-markdown";
 import remarkGfm from "remark-gfm";
 import {findPlace} from "./findPlace";
 import {keepLineBreaks} from "./keepLineBreaks";
+import {Formula} from "./math/Formula";
+import {markFormulas, placeFormulas} from "./math/formulas";
 import styles from "./MarkdownRenderer.scss?inline";
 import {withShadowStyles} from "../../utils/withShadowStyles";
 import {HighlightedCode} from "../HighlightedCode";
@@ -87,29 +89,24 @@ const Table: FC<React.ComponentPropsWithoutRef<"table"> & ExtraProps> = React.me
     <div className="table-scroll"><table>{children}</table></div>
 ));
 
-const CHAT_PLUGINS = [remarkGfm, keepLineBreaks];
-
-const FILE_PLUGINS = [remarkGfm];
+// The formulas' element is one of our own, which the library's types don't know.
+const COMPONENTS = {pre: PreBlock, code: CodeBlock, a: Link, table: Table, "tex-formula": Formula} as Components;
 
 export const MarkdownRenderer = withShadowStyles(React.memo(({content, codeBlockRenderer, joinsLines = false}:MarkdownRendererProps) => {
-    const components = useMemo(() => ({
-        pre: PreBlock,
-        code: CodeBlock,
-        a: Link,
-        table: Table
-    }), []);
+    const {marked, formulas} = useMemo(() => markFormulas(content), [content]);
+    const plugins = useMemo(() => [remarkGfm, ...(joinsLines ? [] : [keepLineBreaks]), () => placeFormulas(formulas)], [joinsLines, formulas]);
 
     return (
         <CodeBlockRendererContext.Provider value={codeBlockRenderer}>
             <div className="markdown">
                 <ReactMarkdown
-                    remarkPlugins={joinsLines ? FILE_PLUGINS : CHAT_PLUGINS}
+                    remarkPlugins={plugins}
                     urlTransform={(url: string) =>
                         url.startsWith("data:") ? url : url
                     }
-                    components={components}
+                    components={COMPONENTS}
                 >
-                    {content}
+                    {marked}
                 </ReactMarkdown>
             </div>
         </CodeBlockRendererContext.Provider>
