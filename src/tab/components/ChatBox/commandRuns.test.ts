@@ -76,6 +76,23 @@ describe("an Agentic Signal command run", () => {
         expect(context.runs.size, "no longer followed").toBe(0);
     });
 
+    it("keeps a result's cards to draw, and shows them even without a model to answer", async () => {
+        const chart = {card: "chart", data: {labels: ["Mon"], data: [1]}};
+        const context = contextWith();
+
+        mocks.send.mockResolvedValue({success: true, status: "done", result: ["It rose.", chart]});
+        await startCommandRun(asContext(context), RESEARCH, "batteries", false);
+        expect(context.setChatLog).toHaveBeenLastCalledWith(expect.objectContaining({commandResults: expect.objectContaining({cards: [chart]}) as object}));
+        expect(mocks.streamReply.mock.calls[0][1].at(-1)?.content).toContain("The user already sees these numbers as a chart");
+
+        context.latest.current.selectedModel = "";
+        await startCommandRun(asContext(context), RESEARCH, "batteries", false);
+        expect(context.setChatLog).toHaveBeenLastCalledWith(expect.objectContaining({
+            text: expect.stringMatching(/^ScribePal: It rose\./) as string,
+            commandResults: expect.objectContaining({cards: [chart]}) as object,
+        }));
+    });
+
     it("says when a command finished without a result, and stops", async () => {
         const context = contextWith();
 

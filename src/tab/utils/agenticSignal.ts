@@ -128,16 +128,17 @@ export const formatCommandResult = (result: unknown): string => typeof result ==
     ? result
     : "```json\n" + JSON.stringify(result, null, 4) + "\n```";
 
+// Compact: a cut counts characters, and indentation would take the result's room.
+export const jsonBlock = (value: unknown) => "```json\n" + JSON.stringify(value) + "\n```";
+
+const hasOpenBlock = (text: string) => (text.match(/```/g) ?? []).length % 2 === 1;
+
 export const commandResultsLabel = (command: string) => `Results of /${command}`;
 
 export const commandResultsMessage = (command: string, request: string, result: unknown, contextLimit: number): string => {
-    // Compact: the cut counts characters, and indentation would take the result's room.
-    const raw = typeof result === "string" ? result : JSON.stringify(result);
-    const maxChars = Math.floor(contextLimit * RESULTS_SHARE_OF_CONTEXT * CHARS_PER_TOKEN);
-    const cut = raw.length > maxChars;
-    const kept = cut ? raw.slice(0, maxChars) : raw;
-    const body = (typeof result === "string" ? kept : "```json\n" + kept + "\n```")
-        + (cut ? "\n\n[… cut to fit the model's context window]" : "");
+    const whole = typeof result === "string" ? result : jsonBlock(result);
+    const kept = whole.slice(0, Math.floor(contextLimit * RESULTS_SHARE_OF_CONTEXT * CHARS_PER_TOKEN));
+    const body = kept === whole ? whole : `${kept}${hasOpenBlock(kept) ? "\n```" : ""}\n\n[… cut to fit the model's context window]`;
     const asked = request ? ` for "${request}"` : "";
 
     return `Results of /${command}${asked}, from the Agentic Signal workflow you ran:\n\n${body}`;

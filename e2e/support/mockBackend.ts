@@ -56,7 +56,7 @@ export class MockBackend {
     commands: WorkflowCommand[] = [{command: "research", description: "Researches a topic."}];
     listing: ListingAnswer = "commands";
     listingDelayMs = 0;
-    jobResult = "Done.";
+    jobResult: unknown = "Done.";
     slowJobChecks = 0;
     readonly chatBodies: OllamaChatBody[] = [];
     stoppedReplies = 0;

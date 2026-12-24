@@ -28,6 +28,7 @@ import {nextUserMessages} from '../../../../utils/modelSwitch';
 import {latestSentFiles} from '../../../../utils/attachedFiles';
 import {ATTACHED_TAG} from '../../../../utils/constants';
 import {ChartBlock} from '../../cards/chart';
+import {ResultCards} from '../../cards/ResultCards';
 import {AttachmentTags, ViewAttachment} from '../AttachmentTags';
 
 const replyText = (msg: ChatMessage) => msg.text.replace(`${EXTENSION_NAME}: `, "");
@@ -207,6 +208,7 @@ export const ChatLog = withShadowStyles(({
                                 />
                             )
                         }
+                        <ResultCards results={msg.commandResults} />
                         {msg.attachments?.length ? <AttachmentTags files={msg.attachments} onView={onViewAttachment} /> : null}
                     </div>
                 ))

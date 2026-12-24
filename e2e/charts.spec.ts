@@ -81,6 +81,27 @@ test("a chart widens with the chat box", async () => {
     await expect.poll(async () => (await place(await canvas())).width).toBeGreaterThan(width + 200);
 });
 
+test("a command's result draws its chart under the reply, and the model is told so instead of how to draw", async () => {
+    const before = (await suite.app.nodes(byTag("canvas"))).length;
+    const card = {card: "chart", data: {title: "TSLA", labels: ["Mon", "Tue"], datasets: [{label: "Close", data: [230.5, 228.1]}]}};
+
+    suite.backend.jobResult = ["The price fell.", card];
+    suite.backend.replies.push("It fell by 2.4.");
+    await suite.app.send("/research the price of TSLA");
+
+    const {messages} = suite.backend.lastChat;
+
+    expect.soft(await suite.app.nodes(byTag("canvas"))).toHaveLength(before + 1);
+    expect.soft((await suite.app.texts(byClass("chart-title"))).at(-1)).toBe("TSLA");
+    expect.soft(messages[0].content).not.toContain("write a ```chart block");
+    expect.soft(messages.at(-1)?.content).toMatch(/The price fell\.\n\nThe user already sees these numbers as a chart/);
+    expect.soft(messages.at(-1)?.content).toContain(`\`\`\`json\n${JSON.stringify(card)}`);
+    expect.soft(JSON.stringify(await suite.app.log()), "the note stays out of the chat").not.toContain("already sees these numbers");
+
+    await suite.app.page.reload();
+    await expect.poll(async () => (await suite.app.nodes(byTag("canvas"))).length, "after a reload too").toBe(before + 1);
+});
+
 test("a block that is no chart shows as code, under a note that isn't covered by it", async () => {
     suite.backend.replies.push(`Broken:${chartBlock({labels: [1, 2], datasets: "none"})}`);
     await suite.app.send("and now?");

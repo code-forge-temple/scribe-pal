@@ -74,10 +74,14 @@ export type CommandRun = {
     model?: string;
 }
 
+/** A part of a command's result that its workflow marks to be drawn. */
+export type ResultCard = {card: string; data: unknown};
+
 export type CommandResults = {
     label: string;
     content: string;
     receivedAt?: number;
+    cards?: ResultCard[];
 }
 
 export type ChatDialog = "capturedText" | "capturedImage" | "attachedFiles" | "attachmentViewer" | "prompt" | "modelSettings" | "newModel";

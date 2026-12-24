@@ -96,6 +96,11 @@ describe("what the chat says about commands", () => {
         expect(message).not.toContain("x".repeat(31));
     });
 
+    it("closes a block that the cut leaves open", () => {
+        expect(commandResultsMessage("drug", "", {name: "aspirin"}, 8)).toMatch(/```json\n\{"na\n```\n\n\[… cut to fit the model's context window\]$/);
+        expect(commandResultsMessage("code", "", "Run:\n```bash\nnpm start\n```", 10)).toMatch(/```bash\nnp\n```\n\n\[… cut/);
+    });
+
     it("gives the model a JSON result compact, so indentation doesn't take the result's room", () => {
         expect(commandResultsMessage("drug", "", {name: "aspirin", ids: [1, 2]}, 8192)).toContain("```json\n{\"name\":\"aspirin\",\"ids\":[1,2]}\n```");
     });

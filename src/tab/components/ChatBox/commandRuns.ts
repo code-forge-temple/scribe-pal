@@ -23,6 +23,7 @@ import {DEFAULT_CONTEXT_WINDOW, getModelSettings} from "../../utils/llmSettings"
 import {MESSAGE_TIME_NOTE} from "../../utils/messageTime";
 import {resolveContextLimit} from "../../utils/modelContext";
 import {ChatMessage, CommandCall, CommandMessageData, CommandResults, CommandRun} from "../../utils/types";
+import {cardsOf, readableResult, withDrawnNotes} from "./cards/cardsOf";
 import {CHARTS_PROMPT} from "./cards/chart";
 import {ROLE, stamped, systemMessage, toConversation} from "./conversation";
 import {streamReply} from "./replyStream";
@@ -60,11 +61,13 @@ export const modelFor = ({latest}: RunContext, run: CommandRun) => {
 const replyToCommand = (context: RunContext, messageId: string, run: CommandRun, commandResults: CommandResults) => {
     const {chatLog, promptMessage} = context.latest.current;
     const index = chatLog.findIndex((msg) => msg.id === messageId);
+    const withNotes = withDrawnNotes(commandResults.content, commandResults.cards);
 
     streamReply(context, [
-        ...systemMessage(commandReplySystemPrompt(run), promptMessage, MESSAGE_TIME_NOTE, CHARTS_PROMPT),
+        // How to draw only when nothing is drawn yet, or a model could draw the same chart again.
+        ...systemMessage(commandReplySystemPrompt(run), promptMessage, MESSAGE_TIME_NOTE, withNotes === undefined ? CHARTS_PROMPT : ""),
         ...toConversation(index === -1 ? chatLog : chatLog.slice(0, index)),
-        {role: ROLE.USER, content: stamped(commandResults.content, commandResults.receivedAt)}
+        {role: ROLE.USER, content: stamped(withNotes ?? commandResults.content, commandResults.receivedAt)}
     ], messageId, {clearInput: false, model: modelFor(context, run)});
 };
 
@@ -72,24 +75,27 @@ const answerFromResult = (context: RunContext, messageId: string, run: CommandRu
     const {llmSettingsMap, modelContextMap} = context.latest.current;
     const model = modelFor(context, run);
     const finishedRun: CommandRun = {command: run.command, description: run.description, request: run.request, model};
+    const cards = cardsOf(result);
+    const {limit} = resolveContextLimit(model, getModelSettings(llmSettingsMap, model), modelContextMap[model]);
+    const commandResults: CommandResults = {
+        label: commandResultsLabel(run.command),
+        content: commandResultsMessage(run.command, run.request, readableResult(result), limit ?? DEFAULT_CONTEXT_WINDOW),
+        receivedAt: Date.now(),
+        ...(cards.length ? {cards} : {}),
+    };
 
     if (isEmptyCommandResult(result) || !model) {
         context.setChatLog({
-            text: `${EXTENSION_NAME}: ${isEmptyCommandResult(result) ? `/${run.command} finished without a result.` : formatCommandResult(result)}`,
+            text: `${EXTENSION_NAME}: ${isEmptyCommandResult(result) ? `/${run.command} finished without a result.` : formatCommandResult(readableResult(result))}`,
             messageId,
-            commandRun: finishedRun
+            commandRun: finishedRun,
+            // Its cards are drawn from here, without a model to answer as well.
+            ...(cards.length ? {commandResults} : {}),
         });
         context.setIsLLMResponding(false);
 
         return;
     }
-
-    const {limit} = resolveContextLimit(model, getModelSettings(llmSettingsMap, model), modelContextMap[model]);
-    const commandResults: CommandResults = {
-        label: commandResultsLabel(run.command),
-        content: commandResultsMessage(run.command, run.request, result, limit ?? DEFAULT_CONTEXT_WINDOW),
-        receivedAt: Date.now()
-    };
 
     context.setChatLog({text: `${EXTENSION_NAME}: `, messageId, loading: true, commandRun: finishedRun, commandResults});
 

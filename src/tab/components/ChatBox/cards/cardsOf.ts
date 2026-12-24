@@ -1,0 +1,74 @@
+/************************************************************************
+ *    Copyright (C) 2026 Code Forge Temple                              *
+ *    This file is part of scribe-pal project                           *
+ *    Licensed under the GNU General Public License v3.0.               *
+ *    See the LICENSE file in the project root for more information.    *
+ ************************************************************************/
+
+import {jsonBlock} from "../../../utils/agenticSignal";
+import {ResultCard} from "../../../utils/types";
+import {readChart} from "./chart/chartData";
+
+type CardKind = {
+    canDraw: (data: unknown) => boolean;
+    /** Told to the model of one that is drawn under its reply. */
+    drawnNote: string;
+};
+
+// By the name a result gives them.
+const KINDS: Record<string, CardKind> = {
+    chart: {
+        canDraw: (data) => readChart(data) !== undefined,
+        drawnNote: "The user already sees these numbers as a chart, right under your reply. So write no list or table of them and no chart:"
+            + " only say in a sentence or two what they show, naming the highest, the lowest or a turning point.",
+    },
+};
+
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
+
+const cardKind = ({card}: ResultCard) => KINDS[card.toLowerCase()];
+
+/**
+ * Whether a workflow marked this part of its result to be drawn: {"card": "chart", "data": …}. Other data with those keys, such as a
+ * payment's {"card": "visa", "data": …}, stays data.
+ */
+const isResultCard = (value: unknown): value is ResultCard => (
+    isRecord(value) && "data" in value && typeof value.card === "string" && Object.hasOwn(KINDS, value.card.toLowerCase())
+);
+
+/** The cards of a command's result: all of it, or items of the list it is; none deeper. */
+export const cardsOf = (result: unknown): ResultCard[] => {
+    if (isResultCard(result)) return [result];
+
+    return Array.isArray(result) ? result.filter(isResultCard) : [];
+};
+
+/** A list of texts and cards, such as an analysis with its chart, as one text, its cards last, since a cut takes the end; any other result as it is. */
+export const readableResult = (result: unknown): unknown => {
+    if (!Array.isArray(result) || !result.some(isResultCard)) return result;
+
+    const texts = result.filter((part): part is string => typeof part === "string");
+    const cards = cardsOf(result);
+
+    return texts.length + cards.length === result.length ? [...texts, ...cards.map(jsonBlock)].join("\n\n") : result;
+};
+
+/** What the model is told of the cards drawn under its reply; empty when none can be. */
+const drawnNotes = (cards: ResultCard[]) => (
+    [...new Set(cards.filter((card) => cardKind(card).canDraw(card.data)).map((card) => cardKind(card).drawnNote))].join("\n")
+);
+
+/**
+ * A command's result as its reply's model gets it: with a note of what is drawn right before the first card. There, small models follow
+ * it; among the instructions, most replies listed every value again. Undefined when nothing is drawn.
+ */
+export const withDrawnNotes = (content: string, cards: ResultCard[] = []): string | undefined => {
+    const notes = drawnNotes(cards);
+
+    if (!notes) return undefined;
+
+    // Its start is enough: the block's end can be cut.
+    const at = content.indexOf(jsonBlock(cards[0]).slice(0, 40));
+
+    return at === -1 ? `${content}\n\n${notes}` : `${content.slice(0, at)}${notes}\n\n${content.slice(at)}`;
+};
