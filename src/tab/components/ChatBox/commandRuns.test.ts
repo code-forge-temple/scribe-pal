@@ -93,6 +93,24 @@ describe("an Agentic Signal command run", () => {
         }));
     });
 
+    it.each([
+        ["asks to keep the sources of a result with links", "Bees dance: https://example.com/dance", true],
+        ["doesn't ask for sources when only the request has a link", "The page couldn't be opened.", false],
+    ])("%s, also after a reload", async (_, result, asksForSources) => {
+        const context = contextWith();
+
+        mocks.send.mockResolvedValueOnce({success: true, status: "done", result});
+        await startCommandRun(asContext(context), RESEARCH, "https://example.com/bees", false);
+
+        const stored = JSON.parse(JSON.stringify(context.setChatLog.mock.lastCall?.[0])) as ChatMessage;
+
+        resumeCommandRuns(asContext(contextWith([{...stored, id: "reply-1", sender: "ScribePal"}])));
+
+        const prompts = mocks.streamReply.mock.calls.map(([, conversation]) => conversation[0].content);
+
+        expect(prompts.map((prompt) => prompt.includes("keeping any sources"))).toEqual([asksForSources, asksForSources]);
+    });
+
     it("says when a command finished without a result, and stops", async () => {
         const context = contextWith();
 

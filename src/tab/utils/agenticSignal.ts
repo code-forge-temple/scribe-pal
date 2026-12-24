@@ -135,22 +135,28 @@ const hasOpenBlock = (text: string) => (text.match(/```/g) ?? []).length % 2 ===
 
 export const commandResultsLabel = (command: string) => `Results of /${command}`;
 
+const resultsHeading = (command: string, request: string) =>
+    `Results of /${command}${request ? ` for "${request}"` : ""}, from the Agentic Signal workflow you ran:\n\n`;
+
 export const commandResultsMessage = (command: string, request: string, result: unknown, contextLimit: number): string => {
     const whole = typeof result === "string" ? result : jsonBlock(result);
     const kept = whole.slice(0, Math.floor(contextLimit * RESULTS_SHARE_OF_CONTEXT * CHARS_PER_TOKEN));
     const body = kept === whole ? whole : `${kept}${hasOpenBlock(kept) ? "\n```" : ""}\n\n[… cut to fit the model's context window]`;
-    const asked = request ? ` for "${request}"` : "";
 
-    return `Results of /${command}${asked}, from the Agentic Signal workflow you ran:\n\n${body}`;
+    return resultsHeading(command, request) + body;
 };
 
 // It names the request: with an earlier question in the chat, some models (gpt-oss) answered that one instead.
-export const commandReplySystemPrompt = ({command, description, request}: CommandRun): string => {
+export const commandReplySystemPrompt = ({command, description, request}: CommandRun, resultsMessage: string): string => {
     const what = description ? ` (${description.replace(/\.$/, "")})` : "";
     const asked = [`/${command}`, request].filter(Boolean).join(" ");
+    // The heading repeats the request, whose links aren't sources. Taken off here: after a reload, only the whole message is left.
+    const result = resultsMessage.replace(resultsHeading(command, request), "");
+    // Asked to keep them when there are none, llama3.2:3b and gemma3:4b made up links in 13 of 16 replies.
+    const sources = /https?:\/\//.test(result) ? ", keeping any sources (with their URLs) the result cites" : "";
 
     return `You are ${EXTENSION_NAME}. You ran the workflow /${command}${what} for the user's request "${asked}", and its result is in the last message.`
-        + " Answer that request from it: clear and well structured, in Markdown, keeping any sources (with their URLs) the result cites."
+        + ` Answer that request from it: clear and well structured, in Markdown${sources}.`
         + " Say nothing the result doesn't support.";
 };
 

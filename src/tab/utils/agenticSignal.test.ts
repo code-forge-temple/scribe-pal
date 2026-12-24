@@ -10,6 +10,7 @@ import {
     buildCommandBody,
     chatCommandsPrompt,
     commandFailureText,
+    commandReplySystemPrompt,
     commandResultsMessage,
     commandsNotice,
     formatCommandResult,
@@ -94,6 +95,23 @@ describe("what the chat says about commands", () => {
         expect(message.startsWith("Results of /research for \"batteries\", from the Agentic Signal workflow you ran:")).toBe(true);
         expect(message).toContain(`${"x".repeat(30)}\n\n[… cut to fit the model's context window]`);
         expect(message).not.toContain("x".repeat(31));
+    });
+
+    it("asks for the sources only of a result that has links", () => {
+        const run = {command: "stock", description: "Looks up prices.", request: "TSLA"};
+
+        expect(commandReplySystemPrompt(run, "It rose [1].\n\n[1] https://example.com/tsla")).toContain("in Markdown, keeping any sources (with their URLs) the result cites.");
+        expect(commandReplySystemPrompt(run, "It rose.")).toMatch(/in Markdown\. Say nothing/);
+    });
+
+    it("looks for links only in the result as the model reads it, not in its heading, which repeats the request", () => {
+        const run = {command: "summarize", description: "", request: "https://example.com/bees"};
+        const promptFor = (result: string, contextLimit = 8192) =>
+            commandReplySystemPrompt(run, commandResultsMessage(run.command, run.request, result, contextLimit));
+
+        expect(promptFor("Bees dance [1].\n\n[1] https://example.com/dance")).toContain("keeping any sources");
+        expect(promptFor("The page couldn't be opened.")).not.toContain("sources");
+        expect(promptFor(`${"x".repeat(100)} https://example.com/dance`, 20), "past the cut").not.toContain("sources");
     });
 
     it("closes a block that the cut leaves open", () => {

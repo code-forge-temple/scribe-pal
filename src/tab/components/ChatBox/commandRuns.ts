@@ -65,7 +65,7 @@ const replyToCommand = (context: RunContext, messageId: string, run: CommandRun,
 
     streamReply(context, [
         // How to draw only when nothing is drawn yet, or a model could draw the same chart again.
-        ...systemMessage(commandReplySystemPrompt(run), promptMessage, MESSAGE_TIME_NOTE, withNotes === undefined ? CHARTS_PROMPT : ""),
+        ...systemMessage(commandReplySystemPrompt(run, commandResults.content), promptMessage, MESSAGE_TIME_NOTE, withNotes === undefined ? CHARTS_PROMPT : ""),
         ...toConversation(index === -1 ? chatLog : chatLog.slice(0, index)),
         {role: ROLE.USER, content: stamped(withNotes ?? commandResults.content, commandResults.receivedAt)}
     ], messageId, {clearInput: false, model: modelFor(context, run)});
