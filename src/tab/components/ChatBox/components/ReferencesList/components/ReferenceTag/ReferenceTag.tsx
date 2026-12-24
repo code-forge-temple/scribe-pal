@@ -24,10 +24,11 @@ export const ReferenceTag = withShadowStyles(({
 }:ReferenceTagProps) => {
     return (
         <span className="tag" title={tooltip} onClick={onClick}>
-            {text}
+            <span className="tag-text">{text}</span>
             {onClose && (
                 <button
                     className="close-btn"
+                    title={`Remove ${text}`}
                     onClick={(e) => {
                         e.stopPropagation();
                         onClose();

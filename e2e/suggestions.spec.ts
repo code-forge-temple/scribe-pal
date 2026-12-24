@@ -6,7 +6,7 @@
  ************************************************************************/
 
 import {expect, test} from "@playwright/test";
-import {byClass} from "./support/shadowDom";
+import {byClass, findAll} from "./support/shadowDom";
 import {openScribePal, PNG_BASE64} from "./support/suite";
 import {waitFor} from "./support/scribePal";
 
@@ -16,6 +16,12 @@ const suite = openScribePal({viewport: {width: 1400, height: 1300}, agenticSigna
 });
 
 const suggest = (request: string) => `\n\n\`\`\`command\n/medical-analysis ${request}\n\`\`\``;
+
+const filesOnCard = async () => {
+    const files = (await suite.app.nodes(byClass("command-suggestion-files"))).flatMap((node) => findAll(node, byClass("tag")));
+
+    return Promise.all(files.map((file) => suite.app.textOf(file)));
+};
 
 const runSuggestion = async () => {
     const before = (await suite.app.log()).length;
@@ -33,6 +39,7 @@ test("a suggestion before any message sent files says so, and runs nothing", asy
     await suite.app.send("hello");
     expect.soft(suite.backend.lastChat.messages[0].content, "the model is told to write @attached-files for a command that reads files")
         .toContain("write @attached-files in its input where you refer to them");
+    expect.soft(await filesOnCard(), "no files to name").toEqual([]);
 
     await runSuggestion();
     expect.soft(suite.backend.commandBodies, "nothing runs").toHaveLength(0);
@@ -46,6 +53,7 @@ test("Run passes on the files the conversation sent, whatever is attached now", 
 
     await suite.app.removeAttachedFilesTag();
     await expect.poll(async () => (await suite.app.pending()).length, "the attachments are empty before Run").toBe(0);
+    expect.soft(await filesOnCard(), "the card names what Run passes on").toEqual(["pic.png"]);
 
     await runSuggestion();
 

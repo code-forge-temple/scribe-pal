@@ -13,14 +13,18 @@ import {FilesModal} from "../FilesModal";
 import {ImageModal} from "../ImageModal";
 import {PromptModal} from "../PromptModal";
 
+/** The file open in a files dialog, among `files`. */
+export type ViewedFile = {files: AttachedFile[]; id: string};
+
 type ChatBoxDialogsProps = {
     openDialog: ChatDialog | null;
     captureDraft: CaptureDraft;
     capturedText: string;
     capturedImage: string;
     attachedFiles: AttachedFile[];
-    viewedAttachment: ViewedAttachment | null;
+    viewedFile: ViewedFile;
     promptMessage: string;
+    onSelectFile: (id: string) => void;
     onCapturedTextSave: (text: string) => void;
     onCapturedImageSave: (image: string) => void;
     onAttachedFilesSave: (files: AttachedFile[]) => void;
@@ -28,19 +32,15 @@ type ChatBoxDialogsProps = {
     onClose: () => void;
 };
 
-type ViewedAttachment = {files: AttachedFile[]; index: number};
-
-/** Another file clicked while the viewer is open makes it start anew, at that file. */
-const viewerKey = ({files, index}: ViewedAttachment) => [index, ...files.map(({id}) => id)].join();
-
 export const ChatBoxDialogs = ({
     openDialog,
     captureDraft,
     capturedText,
     capturedImage,
     attachedFiles,
-    viewedAttachment,
+    viewedFile,
     promptMessage,
+    onSelectFile,
     onCapturedTextSave,
     onCapturedImageSave,
     onAttachedFilesSave,
@@ -62,16 +62,16 @@ export const ChatBoxDialogs = ({
             <FilesModal
                 visible={openDialog === "attachedFiles"}
                 files={attachedFiles}
+                selectedId={viewedFile.id}
+                onSelect={onSelectFile}
                 onUpdate={andClose(onAttachedFilesSave)} />
-            {viewedAttachment && (
-                <FilesModal
-                    key={viewerKey(viewedAttachment)}
-                    visible={openDialog === "attachmentViewer"}
-                    files={viewedAttachment.files}
-                    selectedIndex={viewedAttachment.index}
-                    readOnly={true}
-                    onUpdate={onClose} />
-            )}
+            <FilesModal
+                visible={openDialog === "attachmentViewer"}
+                files={viewedFile.files}
+                selectedId={viewedFile.id}
+                readOnly={true}
+                onSelect={onSelectFile}
+                onUpdate={onClose} />
             <ImageModal
                 visible={openDialog === "capturedImage"}
                 imageBase64={captureDraft.image ?? capturedImage}

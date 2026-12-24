@@ -18,8 +18,9 @@ import {SaveOrCloseLabel} from "../SaveOrCloseLabel";
 
 type FilesDialogProps = {
     files: AttachedFile[];
-    selectedIndex?: number;
+    selectedId: string;
     readOnly?: boolean;
+    onSelect: (id: string) => void;
     onUpdate: (files: AttachedFile[]) => void;
 };
 
@@ -102,8 +103,7 @@ const FilePreview = ({file}: {file: AttachedFile | null}) => {
     return <textarea className="textarea" name="fileContent" aria-label="File content" value={text} readOnly={true} />;
 };
 
-const FilesDialog = ({files, selectedIndex = 0, readOnly = false, onUpdate}: FilesDialogProps) => {
-    const [selectedId, setSelectedId] = useState(files[selectedIndex]?.id);
+const FilesDialog = ({files, selectedId, readOnly = false, onSelect, onUpdate}: FilesDialogProps) => {
     // Not a list of its own: files attached while the dialog is open join it, and what was deleted here stays deleted.
     const [deletedIds, setDeletedIds] = useState<string[]>([]);
     const kept = files.filter(({id}) => !deletedIds.includes(id));
@@ -116,7 +116,7 @@ const FilesDialog = ({files, selectedIndex = 0, readOnly = false, onUpdate}: Fil
                         <li
                             key={id}
                             className={`menu-item list-group-item${selectedId === id ? ' selected' : ''}`}
-                            onClick={() => setSelectedId(id)}>
+                            onClick={() => onSelect(id)}>
                             <span
                                 title={name}
                                 className="file-name">

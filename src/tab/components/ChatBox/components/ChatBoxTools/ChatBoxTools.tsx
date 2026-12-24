@@ -28,9 +28,10 @@ type ChatBoxToolsProps = {
     onCaptured: (dialog: "capturedText" | "capturedImage", draft: CaptureDraft) => void;
     onAttach: (files: File[]) => void;
     onShowDialog: (dialog: ChatDialog) => void;
+    onViewFile: (id: string) => void;
     onClearCapturedText: () => void;
     onClearCapturedImage: () => void;
-    onClearAttachedFiles: () => void;
+    onAttachedFilesChange: (files: AttachedFile[]) => void;
 };
 
 type Reference = {text: string; tooltip: string; onClick: () => void; onClose: () => void};
@@ -45,9 +46,10 @@ export const ChatBoxTools = ({
     onCaptured,
     onAttach,
     onShowDialog,
+    onViewFile,
     onClearCapturedText,
     onClearCapturedImage,
-    onClearAttachedFiles,
+    onAttachedFilesChange,
 }: ChatBoxToolsProps) => {
     const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -105,8 +107,13 @@ export const ChatBoxTools = ({
                     text: CAPTURED_IMAGE_TAG, tooltip: "Click to view captured image", onClick: () => onShowDialog("capturedImage"), onClose: onClearCapturedImage,
                 }),
                 ...shownIf(attachedFiles.length > 0, {
-                    text: ATTACHED_TAG, tooltip: "Click to view attached files", onClick: () => onShowDialog("attachedFiles"), onClose: onClearAttachedFiles,
+                    text: ATTACHED_TAG, tooltip: "Click to view attached files",
+                    onClick: () => onViewFile(attachedFiles[0].id), onClose: () => onAttachedFilesChange([]),
                 }),
+                ...attachedFiles.map(({id, name}) => ({
+                    text: name, tooltip: `Click to view ${name}`,
+                    onClick: () => onViewFile(id), onClose: () => onAttachedFilesChange(attachedFiles.filter((file) => file.id !== id)),
+                })),
             ]} />
         </>
     );

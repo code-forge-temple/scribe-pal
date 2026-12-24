@@ -21,10 +21,7 @@
         padding: 0;
         width: auto;
 
-        .message-attachments {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 0.5em 0;
+        > .attachment-tags {
             margin-top: 5px;
         }
 

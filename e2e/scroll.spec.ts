@@ -36,6 +36,8 @@ test("the wheel over the chat scrolls the chat, never the page", async () => {
     const chatLog = await suite.app.node(byClass("chat-log"));
     const point = await suite.app.centre(chatLog);
 
+    // The log scrolls to its end once more 200 ms after it appears, which can be only now on a busy computer.
+    await suite.app.page.waitForTimeout(400);
     await wheelAt(point, -5000, 3);
 
     const top = await scrollTopOf(chatLog);

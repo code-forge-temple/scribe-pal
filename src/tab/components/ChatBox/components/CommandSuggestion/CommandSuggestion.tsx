@@ -7,7 +7,9 @@
 
 import React from 'react';
 import styles from "./CommandSuggestion.scss?inline";
+import {AttachedFile} from '../../../../utils/types';
 import {withShadowStyles} from '../../../../utils/withShadowStyles';
+import {AttachmentTags, ViewAttachment} from '../AttachmentTags';
 
 export type SuggestionState = "open" | "ran" | "skipped" | "suggested";
 
@@ -21,12 +23,15 @@ type CommandSuggestionProps = {
     command: string;
     text: string;
     state: SuggestionState;
+    /** What Run passes on to the command. */
+    files?: AttachedFile[];
     disabled: boolean;
     onRun: () => void;
     onSkip: () => void;
+    onViewFile: ViewAttachment;
 }
 
-export const CommandSuggestion = withShadowStyles(({command, text, state, disabled, onRun, onSkip}: CommandSuggestionProps) => {
+export const CommandSuggestion = withShadowStyles(({command, text, state, files, disabled, onRun, onSkip, onViewFile}: CommandSuggestionProps) => {
     const what = <><b>/{command}</b>{text && `: ${text}`}</>;
 
     if (state !== "open") {
@@ -35,7 +40,12 @@ export const CommandSuggestion = withShadowStyles(({command, text, state, disabl
 
     return (
         <span className="command-suggestion">
-            <span className="command-suggestion-question">Run {what}?</span>
+            <span className="command-suggestion-question">Run {what}{/[.!?]$/.test(text) ? "" : "?"}</span>
+            {files && (
+                <span className="command-suggestion-files">
+                    With <AttachmentTags files={files} onView={onViewFile} />
+                </span>
+            )}
             <span className="command-suggestion-actions">
                 <button className="command-suggestion-run" disabled={disabled} onClick={onRun}>Run</button>
                 <button className="command-suggestion-skip" disabled={disabled} onClick={onSkip}>Skip</button>

@@ -6,7 +6,7 @@
  ************************************************************************/
 // @vitest-environment jsdom
 
-import React from "react";
+import React, {ComponentProps, useState} from "react";
 import {describe, expect, it, vi} from "vitest";
 import {fireEvent, render, screen} from "@testing-library/react";
 import {FilesModal} from "./FilesModal";
@@ -20,12 +20,19 @@ const file = (name: string, kind: AttachedFile["kind"], mimeType = "text/plain")
 const PDF = file("report.pdf", "binary", "application/pdf");
 const PNG = file("scan.png", "image", "image/png");
 
+/** Opened at `selectedId`, or the first file; the chat box keeps which one is shown. */
+const Dialog = ({selectedId, ...props}: Omit<ComponentProps<typeof FilesModal>, "selectedId" | "onSelect" | "visible"> & {selectedId?: string; visible?: boolean}) => {
+    const [shownId, setShownId] = useState(selectedId ?? props.files[0].id);
+
+    return <FilesModal visible={true} {...props} selectedId={shownId} onSelect={setShownId} />;
+};
+
 const buttonLabel = () => screen.getByText("Close", {selector: "span"}).classList.contains("hidden") ? "Save" : "Close";
 
 describe("the files dialog", () => {
     it("reads Close until a file is deleted, then Save keeps the deletion", () => {
         const onUpdate = vi.fn();
-        const {container} = render(<FilesModal visible={true} files={[PDF, file("notes.md", "binary")]} onUpdate={onUpdate} />);
+        const {container} = render(<Dialog files={[PDF, file("notes.md", "binary")]} onUpdate={onUpdate} />);
 
         expect(buttonLabel()).toBe("Close");
         expect(screen.getByText("Clear")).toBeInTheDocument();
@@ -43,12 +50,12 @@ describe("the files dialog", () => {
         const onUpdate = vi.fn();
         const notes = file("notes.md", "binary");
         const dropped = file("dropped.zip", "binary");
-        const {container, rerender} = render(<FilesModal visible={true} files={[PDF, notes]} onUpdate={onUpdate} />);
+        const {container, rerender} = render(<Dialog files={[PDF, notes]} onUpdate={onUpdate} />);
         const names = () => [...container.querySelectorAll(".file-name")].map((name) => name.textContent);
 
         fireEvent.click(screen.getByText("notes.md"));
         fireEvent.click(container.querySelectorAll(".delete-file")[0]);
-        rerender(<FilesModal visible={true} files={[PDF, notes, dropped]} onUpdate={onUpdate} />);
+        rerender(<Dialog files={[PDF, notes, dropped]} onUpdate={onUpdate} />);
 
         expect(names()).toEqual(["notes.md", "dropped.zip"]);
         expect(container.querySelector(".selected")).toHaveTextContent("notes.md");
@@ -61,18 +68,18 @@ describe("the files dialog", () => {
 
     it("forgets an unsaved deletion when it is opened again", () => {
         const files = [PDF, PNG];
-        const {container, rerender} = render(<FilesModal visible={true} files={files} onUpdate={vi.fn()} />);
+        const {container, rerender} = render(<Dialog files={files} onUpdate={vi.fn()} />);
 
         fireEvent.click(container.querySelectorAll(".delete-file")[0]);
-        rerender(<FilesModal visible={false} files={files} onUpdate={vi.fn()} />);
-        rerender(<FilesModal visible={true} files={files} onUpdate={vi.fn()} />);
+        rerender(<Dialog visible={false} files={files} onUpdate={vi.fn()} />);
+        rerender(<Dialog files={files} onUpdate={vi.fn()} />);
 
         expect(container.querySelectorAll(".file-name")).toHaveLength(2);
         expect(buttonLabel()).toBe("Close");
     });
 
     it("opens a sent message's files view-only, at the one clicked", () => {
-        const {container} = render(<FilesModal visible={true} files={[PDF, PNG]} selectedIndex={1} readOnly={true} onUpdate={vi.fn()} />);
+        const {container} = render(<Dialog files={[PDF, PNG]} selectedId={PNG.id} readOnly={true} onUpdate={vi.fn()} />);
 
         expect(screen.queryByText("Clear")).not.toBeInTheDocument();
         expect(container.querySelectorAll(".delete-file")).toHaveLength(0);
@@ -80,7 +87,7 @@ describe("the files dialog", () => {
     });
 
     it("shows a spinner until an image is decoded", async () => {
-        render(<FilesModal visible={true} files={[PNG]} readOnly={true} onUpdate={vi.fn()} />);
+        render(<Dialog files={[PNG]} readOnly={true} onUpdate={vi.fn()} />);
 
         const image = await screen.findByAltText("scan.png");
 
@@ -95,7 +102,7 @@ describe("the files dialog", () => {
 
     it("shows another file's type and size without reading it", () => {
         vi.mocked(readStoredFile).mockClear();
-        render(<FilesModal visible={true} files={[PDF]} readOnly={true} onUpdate={vi.fn()} />);
+        render(<Dialog files={[PDF]} readOnly={true} onUpdate={vi.fn()} />);
 
         expect(screen.getByText("application/pdf")).toBeInTheDocument();
         expect(screen.getByText("2.0 KB")).toBeInTheDocument();

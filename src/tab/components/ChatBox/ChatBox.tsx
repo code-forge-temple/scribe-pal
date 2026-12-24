@@ -7,7 +7,7 @@
 
 import React, {useRef, useState, useCallback} from "react";
 import {usePersistentState, useGlobalStorage} from "../../hooks";
-import {AttachedFile, ChatBoxIds, ChatDialog, ContextUsage} from "../../utils/types";
+import {ChatBoxIds, ContextUsage} from "../../utils/types";
 import {LLM_SETTINGS_STORAGE_KEY, LlmSettingsMap, withoutModelSettings} from "../../utils/llmSettings";
 import {MODEL_CONTEXT_STORAGE_KEY, ModelContextMap} from "../../utils/modelContext";
 import {withModelSwitch} from "../../utils/modelSwitch";
@@ -26,12 +26,13 @@ import {useCommandList} from "./hooks/useCommandList";
 import {useModelList} from "./hooks/useModelList";
 import {useCommandRuns} from "./hooks/useCommandRuns";
 import {useChatBoxFrame} from "./hooks/useChatBoxFrame";
+import {useChatDialogs} from "./hooks/useChatDialogs";
 import {useInterruptedReplies} from "./hooks/useInterruptedReplies";
 import type {ChatSession, ChatState} from "./session";
 import {sendChat} from "./sendChat";
 import {copyMessage, deleteMessage, MessageContext, resendMessage, runSuggestion, shareMessageHistory, skipSuggestion} from "./messageActions";
 import {ChatBoxDialogs} from "./components/ChatBoxDialogs";
-import {CaptureDraft, ChatBoxTools} from "./components/ChatBoxTools";
+import {ChatBoxTools} from "./components/ChatBoxTools";
 
 type ChatBoxProps = ChatBoxIds & {
     onRemove: () => void;
@@ -49,21 +50,13 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
     const [isLLMResponding, setIsLLMResponding] = useState<boolean>(false);
     const [capturedText, setCapturedText] = usePersistentState<string>("capturedText", "", {tabId, chatBoxId});
     const [capturedImage, setCapturedImage] = usePersistentState<string>("capturedImage", "", {tabId, chatBoxId});
-    const [openDialog, setOpenDialog] = useState<ChatDialog | null>(null);
-    const [captureDraft, setCaptureDraft] = useState<CaptureDraft>({});
+    const {openDialog, captureDraft, viewedFile, showDialog, viewFile, selectFile} = useChatDialogs();
     const [promptMessage, setPromptMessage, isPromptMessageLoaded] = usePersistentState<string>("promptMessage", "", {tabId, chatBoxId});
-
-    // Opening or closing any dialog drops a capture that wasn't saved.
-    const showDialog = (dialog: ChatDialog | null) => {
-        setCaptureDraft({});
-        setOpenDialog(dialog);
-    };
 
     const notify = (text: string) => setChatLog({text: `${EXTENSION_NAME}: ${text}`, sender: EXTENSION_NAME});
 
     const {attachedFiles, attach, replaceAttachedFiles, releaseFilesOf, releaseAllFiles} = useAttachedFiles({tabId, chatBoxId}, chatLog, notify);
     const [contextUsage, setContextUsage] = usePersistentState<ContextUsage>("chatBoxContextUsage", {model: "", promptTokens: 0, replyTokens: 0}, {tabId, chatBoxId});
-    const [viewedAttachment, setViewedAttachment] = useState<{files: AttachedFile[]; index: number} | null>(null);
     const {isOver, dropHandlers} = useFileDrop((files) => { openBox(); attach(files); });
 
     const [llmSettingsMap, setLlmSettingsMap] = useGlobalStorage<LlmSettingsMap>(LLM_SETTINGS_STORAGE_KEY, {});
@@ -164,19 +157,20 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
                         commandNames={commandNames}
                         onRunSuggestion={(suggestion: string) => runSuggestion(context, suggestion)}
                         onSkipSuggestion={(messageId: string) => skipSuggestion(context, messageId)}
-                        onViewAttachment={(files, index) => { setViewedAttachment({files, index}); showDialog("attachmentViewer"); }}
+                        onViewAttachment={(files, id) => viewFile("attachmentViewer", {files, id})}
                     />
                     <ChatBoxTools
                         capturedText={capturedText}
                         capturedImage={capturedImage}
                         attachedFiles={attachedFiles}
                         promptMessage={promptMessage}
-                        onCaptured={(dialog, draft) => { showDialog(dialog); setCaptureDraft(draft); }}
+                        onCaptured={showDialog}
                         onAttach={attach}
                         onShowDialog={showDialog}
+                        onViewFile={(id) => viewFile("attachedFiles", {files: attachedFiles, id})}
                         onClearCapturedText={() => setCapturedText("")}
                         onClearCapturedImage={() => setCapturedImage("")}
-                        onClearAttachedFiles={() => replaceAttachedFiles([])}
+                        onAttachedFilesChange={replaceAttachedFiles}
                     />
                     <ChatBoxDialogs
                         openDialog={openDialog}
@@ -184,7 +178,8 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
                         capturedText={capturedText}
                         capturedImage={capturedImage}
                         attachedFiles={attachedFiles}
-                        viewedAttachment={viewedAttachment}
+                        viewedFile={viewedFile}
+                        onSelectFile={selectFile}
                         promptMessage={promptMessage}
                         onCapturedTextSave={setCapturedText}
                         onCapturedImageSave={setCapturedImage}

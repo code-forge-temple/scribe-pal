@@ -3,4 +3,7 @@
     flex-wrap: wrap;
     gap: 0.5em;
     align-items: center;
+    // Three rows and enough of a fourth to show that there is more; fewer in a low window, to leave the conversation room.
+    max-height: min(125px, 18vh);
+    overflow-y: auto;
 }

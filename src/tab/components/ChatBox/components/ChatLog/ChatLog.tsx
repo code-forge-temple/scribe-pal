@@ -6,7 +6,7 @@
  ************************************************************************/
 
 import React, {useEffect, useMemo, useRef} from 'react';
-import {AttachedFile, ChatMessage} from '../../../../utils/types';
+import {ChatMessage} from '../../../../utils/types';
 import {MarkdownRenderer} from '../../../MarkdownRenderer';
 import {EXTENSION_NAME} from '../../../../../common/constants';
 import SpinnerSvg from '../../../../assets/refresh-double.svg';
@@ -25,17 +25,9 @@ import {CommandSuggestion, SuggestionState} from '../CommandSuggestion';
 import {CodeBlockRenderer} from '../../../MarkdownRenderer';
 import {parseCommandSuggestion} from '../../../../utils/agenticSignal';
 import {nextUserMessages} from '../../../../utils/modelSwitch';
-import {ReferenceTag} from '../ReferencesList/components/ReferenceTag';
-
-type ViewAttachment = (files: AttachedFile[], index: number) => void;
-
-const AttachmentTags = ({files, onView}: {files: AttachedFile[]; onView: ViewAttachment}) => (
-    <div className="message-attachments">
-        {files.map((file, index) => (
-            <ReferenceTag key={file.id} text={file.name} tooltip={`Click to view ${file.name}`} onClick={() => onView(files, index)} />
-        ))}
-    </div>
-);
+import {latestSentFiles} from '../../../../utils/attachedFiles';
+import {ATTACHED_TAG} from '../../../../utils/constants';
+import {AttachmentTags, ViewAttachment} from '../AttachmentTags';
 
 const replyText = (msg: ChatMessage) => msg.text.replace(`${EXTENSION_NAME}: `, "");
 
@@ -77,11 +69,12 @@ export const ChatLog = withShadowStyles(({
     const {updateScroll, setAutoScroll, userInterruptAutoScroll} = useAutoScroll();
     const chatLogRef = useRef<HTMLDivElement>(null);
     const nextUser = useMemo(() => nextUserMessages(messages), [messages]);
+    const sentFiles = useMemo(() => latestSentFiles(messages), [messages]);
     // The chat box's handlers change with each of its renders; a kept renderer reaches the latest through here.
-    const handlers = useRef({onRunSuggestion, onSkipSuggestion});
+    const handlers = useRef({onRunSuggestion, onSkipSuggestion, onViewAttachment});
     const renderers = useRef(new Map<string, {deps: unknown[]; render: CodeBlockRenderer}>());
 
-    handlers.current = {onRunSuggestion, onSkipSuggestion};
+    handlers.current = {onRunSuggestion, onSkipSuggestion, onViewAttachment};
 
     useEffect(() => {
         if (chatLogRef.current) {
@@ -127,15 +120,17 @@ export const ChatLog = withShadowStyles(({
                 command={suggestion.command}
                 text={suggestion.text}
                 state={state}
+                files={suggestion.message.includes(ATTACHED_TAG) ? sentFiles : undefined}
                 disabled={isResponding}
                 onRun={() => handlers.current.onRunSuggestion(suggestion.message)}
                 onSkip={() => handlers.current.onSkipSuggestion(msg.id)}
+                onViewFile={(files, id) => handlers.current.onViewAttachment(files, id)}
             />
         );
     };
 
     const rendererFor = (msg: ChatMessage, nextUserMessage: ChatMessage | undefined): CodeBlockRenderer => {
-        const deps = [msg, nextUserMessage, isResponding, commandNames];
+        const deps = [msg, nextUserMessage, sentFiles, isResponding, commandNames];
         const kept = renderers.current.get(msg.id);
 
         if (kept && kept.deps.every((dep, i) => dep === deps[i])) return kept.render;
