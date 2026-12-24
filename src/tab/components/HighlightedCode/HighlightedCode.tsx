@@ -6,9 +6,10 @@
  ************************************************************************/
 
 import React, {CSSProperties, ReactNode} from "react";
-import SyntaxHighlighter from "react-syntax-highlighter/dist/esm/prism";
+import SyntaxHighlighter from "react-syntax-highlighter/dist/esm/prism-light";
 import {createStyleObject} from "react-syntax-highlighter/dist/esm/create-element";
 import oneDark from "react-syntax-highlighter/dist/esm/styles/prism/one-dark";
+import {prepareLanguage} from "./languages";
 
 type HighlightedCodeProps = {
     code: string;
@@ -35,9 +36,13 @@ const draw = ({value, properties, children}: rendererNode, key: number): ReactNo
 // The library's own drawing compares every token with every selector of the theme: 25 KB of code froze the page for 2 s.
 const drawRows = ({rows}: rendererProps) => rows.map(draw);
 
-export const HighlightedCode = ({code, language, style}: HighlightedCodeProps) => (
-    // `wrapLines` off, or a renderer of one's own turns it on.
-    <SyntaxHighlighter style={oneDark} language={language} customStyle={style} wrapLines={false} renderer={drawRows}>
-        {code}
-    </SyntaxHighlighter>
-);
+export const HighlightedCode = ({code, language, style}: HighlightedCodeProps) => {
+    prepareLanguage(language);
+
+    return (
+        // `wrapLines` off, or a renderer of one's own turns it on.
+        <SyntaxHighlighter style={oneDark} language={language} customStyle={style} wrapLines={false} renderer={drawRows}>
+            {code}
+        </SyntaxHighlighter>
+    );
+};

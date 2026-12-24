@@ -53,7 +53,7 @@ export default tseslint.config(
                 paths: [
                     {
                         name: "react-syntax-highlighter",
-                        message: "Import the highlighter from its own file, as 'react-syntax-highlighter/dist/esm/prism': the package's index loads every highlighter.",
+                        message: "Import the highlighter from its own file, as 'react-syntax-highlighter/dist/esm/prism-light': the package's index loads every highlighter.",
                     },
                     ...["esm", "cjs"].flatMap((format) => ["prism", "hljs"].map((family) => ({
                         name: `react-syntax-highlighter/dist/${format}/styles/${family}`,

@@ -25,10 +25,8 @@ import {
     toDraft,
     withModelSettings
 } from "../../../../utils/llmSettings";
-import {MODEL_CONTEXT_STORAGE_KEY, ModelContextMap, isCloudModel} from "../../../../utils/modelContext";
-import {FetchModelContextLengthResponse} from "../../../../services/ollamaService/types";
-import {polyfillRuntimeSendMessage} from "../../../../privilegedAPIs/privilegedAPIs";
-import {MESSAGE_TYPES} from "../../../../../common/constants";
+import {isCloudModel} from "../../../../utils/modelContext";
+import {useMaxContext} from "../../hooks/useMaxContext";
 import {Toggle} from "../Toggle";
 
 type LlmSettingsModalProps = {
@@ -47,7 +45,7 @@ const THINK_LEVEL_OPTIONS: {value: LlmSettingsDraft["thinkLevel"]; label: string
 
 export const LlmSettingsModal = withShadowStyles(({visible, modelName, onClose}: LlmSettingsModalProps) => {
     const [llmSettingsMap, setLlmSettingsMap] = useGlobalStorage<LlmSettingsMap>(LLM_SETTINGS_STORAGE_KEY, {});
-    const [modelContextMap, setModelContextMap] = useGlobalStorage<ModelContextMap>(MODEL_CONTEXT_STORAGE_KEY, {});
+    const modelMax = useMaxContext(modelName, visible);
 
     const [draft, setDraft] = useState<LlmSettingsDraft>(() => toDraft({}));
 
@@ -61,31 +59,8 @@ export const LlmSettingsModal = withShadowStyles(({visible, modelName, onClose}:
         setDraft(toDraft(getModelSettings(llmSettingsMap, modelName)));
     }, [visible, modelName, llmSettingsMap]);
 
-    // `modelContextMap` is both read and written here, but a cached value (null included)
-    // short-circuits before the request, so the re-run terminates.
-    useEffect(() => {
-        if (!visible || !modelName) return;
-
-        if (modelContextMap[modelName] !== undefined) return;
-
-        let active = true;
-
-        polyfillRuntimeSendMessage<FetchModelContextLengthResponse | undefined>({type: MESSAGE_TYPES.FETCH_MODEL_CONTEXT_LENGTH, model: modelName})
-            .then((response) => {
-                if (!active || !response?.success) return;
-
-                // Only a real "no length" is cached as null; null is never retried, so a failed
-                // lookup must record nothing.
-                void setModelContextMap((current) => ({...current, [modelName]: response.contextLength}));
-            })
-            .catch(() => { /* host unreachable / context gone — retried next time the dialog opens */ });
-
-        return () => { active = false; };
-    }, [visible, modelName, modelContextMap, setModelContextMap]);
-
     if (!visible) return null;
 
-    const modelMax = modelContextMap[modelName];
     // Floored at CONTEXT_WINDOW_MIN, not the default: a smaller real maximum must still cap the slider.
     const contextWindowMax = Math.max(modelMax ?? CONTEXT_WINDOW_FALLBACK_MAX, CONTEXT_WINDOW_MIN);
     const contextWindowValue = Math.min(draft.contextWindow, contextWindowMax);

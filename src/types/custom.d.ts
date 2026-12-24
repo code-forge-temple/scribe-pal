@@ -14,6 +14,8 @@ declare module "*.svg" {
 declare module '*.scss?inline';
 
 // Left out of the library's types.
+declare module "react-syntax-highlighter/dist/esm/languages/prism";
+
 declare module "react-syntax-highlighter/dist/esm/create-element" {
     import type {CSSProperties} from "react";
     export function createStyleObject (classNames: string[], elementStyle: CSSProperties, stylesheet: Record<string, CSSProperties>): CSSProperties;

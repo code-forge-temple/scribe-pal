@@ -38,11 +38,6 @@
       "count": 1
     }
   },
-  "src/tab/components/ChatBox/components/LlmSettingsModal/LlmSettingsModal.tsx": {
-    "max-nested-callbacks": {
-      "count": 1
-    }
-  },
   "src/tab/components/ChatBox/components/RichTextArea/RichTextArea.tsx": {
     "complexity": {
       "count": 1

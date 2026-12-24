@@ -15,7 +15,8 @@ import {
     LlmSettingsMap,
     getModelSettings
 } from "../../../../utils/llmSettings";
-import {MODEL_CONTEXT_STORAGE_KEY, ModelContextMap, resolveContextLimit} from "../../../../utils/modelContext";
+import {isCloudModel, resolveContextLimit} from "../../../../utils/modelContext";
+import {useMaxContext} from "../../hooks/useMaxContext";
 import {Tooltip} from "../Tooltip/Tooltip";
 
 const RADIUS = 15.5;
@@ -36,14 +37,15 @@ type ContextGaugeProps = {
 
 export const ContextGauge = withShadowStyles(({modelName, usedTokens}: ContextGaugeProps) => {
     const [llmSettingsMap] = useGlobalStorage<LlmSettingsMap>(LLM_SETTINGS_STORAGE_KEY, {});
-    const [modelContextMap] = useGlobalStorage<ModelContextMap>(MODEL_CONTEXT_STORAGE_KEY, {});
+    // Only a cloud model runs at its longest.
+    const maxContext = useMaxContext(modelName, isCloudModel(modelName));
 
     if (!modelName) return null;
 
     const {limit, source} = resolveContextLimit(
         modelName,
         getModelSettings(llmSettingsMap, modelName),
-        modelContextMap[modelName]
+        maxContext
     );
     // Unmeasured still renders, as an empty ring — the gauge shouldn't come and go between messages.
     const measured = usedTokens > 0;
