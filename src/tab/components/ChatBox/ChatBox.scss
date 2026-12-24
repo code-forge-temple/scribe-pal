@@ -6,12 +6,18 @@
 .chat-box {
     @include mixins.modal-window;
     width: vars.$default-chatbox-width;
-    // Stay short of the viewport — a full-height box makes useKeepInViewport vibrate.
-    max-height: calc(100% - 3px);
-    top: 100px;
-    left: 100px;
+    // Where the user put it, or as near as fits: a box that shrinks again goes back there.
+    left: max(0px, min(var(--chat-box-left), 100% - var(--chat-box-width, 0px)));
+    top: max(0px, min(var(--chat-box-top), 100% - var(--chat-box-height, 0px)));
     transform: none;
     line-height: normal;
+
+    // Not a class: React would write the element's classes anew and drop the theme's, which useTheme adds.
+    &[data-files-over="true"] {
+        outline: 3px dashed vars.$default-hover-color;
+        // Inside: the box can touch the window's edges.
+        outline-offset: -3px;
+    }
 }
 
 .dark-theme {

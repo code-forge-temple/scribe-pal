@@ -16,13 +16,14 @@ import SpinnerSvg from '../../../../assets/refresh-double.svg';
 import {Tooltip} from "../Tooltip";
 import {SaveOrCloseLabel} from "../SaveOrCloseLabel";
 
-type FilesModalProps = {
-    visible: boolean;
+type FilesDialogProps = {
     files: AttachedFile[];
     selectedIndex?: number;
     readOnly?: boolean;
     onUpdate: (files: AttachedFile[]) => void;
 };
+
+type FilesModalProps = FilesDialogProps & {visible: boolean};
 
 type StoredContent = {id: string} & ({base64: string} | {error: string});
 
@@ -101,67 +102,47 @@ const FilePreview = ({file}: {file: AttachedFile | null}) => {
     return <textarea className="textarea" name="fileContent" aria-label="File content" value={text} readOnly={true} />;
 };
 
-export const FilesModal = withShadowStyles(({
-    visible,
-    files: filesRef,
-    selectedIndex = 0,
-    readOnly = false,
-    onUpdate,
-}:FilesModalProps) => {
-    const [files, setFiles] = useState(filesRef);
-    const [selectedFile, setSelectedFile] = useState<AttachedFile | null>(filesRef[selectedIndex] ?? null);
-
-    // Reset on each opening: an edit dropped by opening another dialog mustn't come back.
-    useEffect(() => {
-        if (!visible) return;
-
-        setFiles(filesRef);
-        setSelectedFile(filesRef[selectedIndex] ?? null);
-    }, [visible, filesRef, selectedIndex]);
-
-    if (!visible) return null;
+const FilesDialog = ({files, selectedIndex = 0, readOnly = false, onUpdate}: FilesDialogProps) => {
+    const [selectedId, setSelectedId] = useState(files[selectedIndex]?.id);
+    // Not a list of its own: files attached while the dialog is open join it, and what was deleted here stays deleted.
+    const [deletedIds, setDeletedIds] = useState<string[]>([]);
+    const kept = files.filter(({id}) => !deletedIds.includes(id));
 
     return (
         <div className="attached-files-modal">
             <div className="contents">
                 <ul className="list-group">
-                    {files.map((file, index) => (
+                    {kept.map(({id, name}) => (
                         <li
-                            key={file.id}
-                            className={`menu-item list-group-item${selectedFile === file ? ' selected' : ''}`}
-                            onClick={() => setSelectedFile(file)}>
+                            key={id}
+                            className={`menu-item list-group-item${selectedId === id ? ' selected' : ''}`}
+                            onClick={() => setSelectedId(id)}>
                             <span
-                                title={file.name}
+                                title={name}
                                 className="file-name">
-                                {file.name}
+                                {name}
                             </span>
                             {!readOnly && (
                                 <Tooltip text='Delete file'>
                                     <DeleteFileSvg className="delete-file" onClick={(e) => {
                                         e.preventDefault();
                                         e.stopPropagation();
-
-                                        const newFiles = [...files];
-
-                                        newFiles.splice(index, 1);
-
-                                        if(selectedFile === file) {
-                                            setSelectedFile(null);
-                                        }
-
-                                        setFiles(newFiles);
+                                        setDeletedIds([...deletedIds, id]);
                                     }} />
                                 </Tooltip>
                             )}
                         </li>
                     ))}
                 </ul>
-                <FilePreview file={selectedFile} />
+                <FilePreview file={kept.find(({id}) => id === selectedId) ?? null} />
             </div>
             <div className="modal-buttons">
-                {!readOnly && <button onClick={() => { setFiles([]); onUpdate([]) }}>Clear</button>}
-                <button onClick={() => { onUpdate(files) }}><SaveOrCloseLabel isChanged={files !== filesRef} /></button>
+                {!readOnly && <button onClick={() => onUpdate([])}>Clear</button>}
+                <button onClick={() => onUpdate(kept)}><SaveOrCloseLabel isChanged={deletedIds.length > 0} /></button>
             </div>
         </div>
     );
-}, styles);
+};
+
+// Mounted anew on each opening: an edit dropped by opening another dialog mustn't come back.
+export const FilesModal = withShadowStyles(({visible, ...dialog}: FilesModalProps) => (visible ? <FilesDialog {...dialog} /> : null), styles);

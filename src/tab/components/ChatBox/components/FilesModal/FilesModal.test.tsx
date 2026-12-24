@@ -39,6 +39,38 @@ describe("the files dialog", () => {
         expect(onUpdate).toHaveBeenCalledWith([PDF]);
     });
 
+    it("keeps a deletion that isn't saved yet when another file is attached", () => {
+        const onUpdate = vi.fn();
+        const notes = file("notes.md", "binary");
+        const dropped = file("dropped.zip", "binary");
+        const {container, rerender} = render(<FilesModal visible={true} files={[PDF, notes]} onUpdate={onUpdate} />);
+        const names = () => [...container.querySelectorAll(".file-name")].map((name) => name.textContent);
+
+        fireEvent.click(screen.getByText("notes.md"));
+        fireEvent.click(container.querySelectorAll(".delete-file")[0]);
+        rerender(<FilesModal visible={true} files={[PDF, notes, dropped]} onUpdate={onUpdate} />);
+
+        expect(names()).toEqual(["notes.md", "dropped.zip"]);
+        expect(container.querySelector(".selected")).toHaveTextContent("notes.md");
+        expect(buttonLabel()).toBe("Save");
+
+        fireEvent.click(screen.getByText("Save").closest("button")!);
+
+        expect(onUpdate).toHaveBeenCalledWith([notes, dropped]);
+    });
+
+    it("forgets an unsaved deletion when it is opened again", () => {
+        const files = [PDF, PNG];
+        const {container, rerender} = render(<FilesModal visible={true} files={files} onUpdate={vi.fn()} />);
+
+        fireEvent.click(container.querySelectorAll(".delete-file")[0]);
+        rerender(<FilesModal visible={false} files={files} onUpdate={vi.fn()} />);
+        rerender(<FilesModal visible={true} files={files} onUpdate={vi.fn()} />);
+
+        expect(container.querySelectorAll(".file-name")).toHaveLength(2);
+        expect(buttonLabel()).toBe("Close");
+    });
+
     it("opens a sent message's files view-only, at the one clicked", () => {
         const {container} = render(<FilesModal visible={true} files={[PDF, PNG]} selectedIndex={1} readOnly={true} onUpdate={vi.fn()} />);
 

@@ -18,6 +18,7 @@ import {ChatHeader} from "./components/ChatHeader";
 import {useChatLog} from "../../hooks/useChatLog";
 import {prefixChatBoxId} from "../../utils/utils";
 import {useAttachedFiles} from "../../hooks/useAttachedFiles";
+import {useFileDrop} from "../../hooks/useFileDrop";
 import {removeChatBoxStorage} from "../../utils/tabStorage";
 import styles from "./ChatBox.scss?inline";
 import {withShadowStyles} from "../../utils/withShadowStyles";
@@ -37,8 +38,11 @@ type ChatBoxProps = ChatBoxIds & {
     coordsOffset: number;
 };
 
+// A page can listen for pastes anywhere in it, the chat box included.
+const keepFromPage = (event: React.SyntheticEvent) => event.stopPropagation();
+
 export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffset}: ChatBoxProps) => {
-    const {boxRef, style, isMinimized, isExpanded, toggleMinimized, toggleExpanded} = useChatBoxFrame({tabId, chatBoxId}, coordsOffset);
+    const {boxRef, style, isMinimized, isExpanded, openBox, toggleMinimized, toggleExpanded} = useChatBoxFrame({tabId, chatBoxId}, coordsOffset);
     const [message, setMessage] = usePersistentState<string>("chatBoxMessage", "", {tabId, chatBoxId});
     const {chatLog, setChatLog, editChatLog, isLoaded: isChatLogLoaded} = useChatLog({tabId, chatBoxId});
     const [selectedModel, setSelectedModel, isSelectedModelLoaded] = usePersistentState<string>("chatBoxSelectedModel", "", {tabId, chatBoxId});
@@ -60,6 +64,7 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
     const {attachedFiles, attach, replaceAttachedFiles, releaseFilesOf, releaseAllFiles} = useAttachedFiles({tabId, chatBoxId}, chatLog, notify);
     const [contextUsage, setContextUsage] = usePersistentState<ContextUsage>("chatBoxContextUsage", {model: "", promptTokens: 0, replyTokens: 0}, {tabId, chatBoxId});
     const [viewedAttachment, setViewedAttachment] = useState<{files: AttachedFile[]; index: number} | null>(null);
+    const {isOver, dropHandlers} = useFileDrop((files) => { openBox(); attach(files); });
 
     const [llmSettingsMap, setLlmSettingsMap] = useGlobalStorage<LlmSettingsMap>(LLM_SETTINGS_STORAGE_KEY, {});
     const [modelContextMap] = useGlobalStorage<ModelContextMap>(MODEL_CONTEXT_STORAGE_KEY, {});
@@ -129,7 +134,7 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
     };
 
     return (
-        <div id={prefixChatBoxId(chatBoxId)} className="chat-box" ref={boxRef} style={style}>
+        <div id={prefixChatBoxId(chatBoxId)} className="chat-box" data-files-over={isOver} ref={boxRef} style={style} onPaste={keepFromPage} {...dropHandlers}>
             <ChatHeader
                 selectedModel={selectedModel}
                 models={models}
@@ -167,7 +172,7 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
                         attachedFiles={attachedFiles}
                         promptMessage={promptMessage}
                         onCaptured={(dialog, draft) => { showDialog(dialog); setCaptureDraft(draft); }}
-                        onAttach={(files) => { void attach(files); }}
+                        onAttach={attach}
                         onShowDialog={showDialog}
                         onClearCapturedText={() => setCapturedText("")}
                         onClearCapturedImage={() => setCapturedImage("")}
@@ -191,6 +196,7 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
                         message={message}
                         onMessageChange={setMessage}
                         onSend={() => { void sendChat(context, message, true, attachedFiles); }}
+                        onPasteFiles={attach}
                         commands={commandSuggestions}
                         commandsNotice={commandsNoticeText}
                         disabled={isLLMResponding}

@@ -18,7 +18,7 @@ import {ChatBoxIds} from "../../../utils/types";
 export const useChatBoxFrame = (ids: ChatBoxIds, coordsOffset: number) => {
     const boxRef = useRef<HTMLDivElement>(null);
     const [isVisible, setIsVisible] = useState(false);
-    const [position, setPosition, handleDrag] = useDraggablePosition(ids, {
+    const [position, handleDrag] = useDraggablePosition(ids, {
         left: `calc(100% - 600px - ${30 * coordsOffset}px)`,
         top: `calc(210px + ${30 * coordsOffset}px)`
     });
@@ -40,12 +40,12 @@ export const useChatBoxFrame = (ids: ChatBoxIds, coordsOffset: number) => {
 
     useEffect(() => onChatsVisibility(setIsVisible), []);
 
-    useKeepInViewport({ref: boxRef, position, setPosition, isVisible, triggerCheck: isExpanded});
+    useKeepInViewport(boxRef);
     useContainedWheel(boxRef);
 
-    const style: CSSProperties = {
-        left: position.left,
-        top: position.top,
+    const style: CSSProperties & Record<`--${string}`, string> = {
+        "--chat-box-left": position.left,
+        "--chat-box-top": position.top,
         display: isVisible ? "flex" : "none",
         opacity: isVisible ? 1 : 0,
         transition: "opacity 0.3s ease-in-out",
@@ -57,6 +57,7 @@ export const useChatBoxFrame = (ids: ChatBoxIds, coordsOffset: number) => {
         style,
         isMinimized,
         isExpanded,
+        openBox: () => { setIsMinimized(false); },
         toggleMinimized: () => { setIsMinimized(!isMinimized); },
         toggleExpanded: () => { setIsExpanded(!isExpanded); },
     };

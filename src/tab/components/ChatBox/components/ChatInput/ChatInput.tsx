@@ -18,6 +18,7 @@ type ChatInputProps = {
     message: string;
     onMessageChange: (value: string) => void;
     onSend: () => void;
+    onPasteFiles: (files: File[]) => void;
     commands: Suggestion[];
     commandsNotice?: string;
     disabled?: boolean;
@@ -29,6 +30,7 @@ export const ChatInput = withShadowStyles(({
     message,
     onMessageChange,
     onSend,
+    onPasteFiles,
     commands,
     commandsNotice,
     disabled = false,
@@ -57,8 +59,17 @@ export const ChatInput = withShadowStyles(({
         e.preventDefault();
 
         const input = inputRef.current;
+        const text = e.clipboardData.getData('text');
+        const files = [...e.clipboardData.files];
 
-        if (input) apply(pasted(message, input.selectionStart ?? 0, input.selectionEnd ?? 0, e.clipboardData.getData('text')));
+        // Copied from Word or Excel, text comes with a picture of itself.
+        if (files.length && !text) {
+            onPasteFiles(files);
+
+            return;
+        }
+
+        if (input) apply(pasted(message, input.selectionStart ?? 0, input.selectionEnd ?? 0, text));
     };
 
     const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {

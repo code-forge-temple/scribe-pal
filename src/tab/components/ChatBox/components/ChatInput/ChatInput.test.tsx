@@ -14,9 +14,9 @@ import type {Suggestion} from "./components/ChatInputSuggestions";
 
 vi.mock("../ContextGauge", () => ({ContextGauge: () => null}));
 
-type HarnessProps = {initial?: string; commands?: Suggestion[]; commandsNotice?: string; disabled?: boolean; onSend?: () => void};
+type HarnessProps = {initial?: string; commands?: Suggestion[]; commandsNotice?: string; disabled?: boolean; onSend?: () => void; onPasteFiles?: (files: File[]) => void};
 
-const Harness = ({initial = "", commands = [], commandsNotice, disabled, onSend = () => {}}: HarnessProps) => {
+const Harness = ({initial = "", commands = [], commandsNotice, disabled, onSend = () => {}, onPasteFiles = () => {}}: HarnessProps) => {
     const [message, setMessage] = useState(initial);
 
     return (
@@ -24,6 +24,7 @@ const Harness = ({initial = "", commands = [], commandsNotice, disabled, onSend 
             message={message}
             onMessageChange={setMessage}
             onSend={onSend}
+            onPasteFiles={onPasteFiles}
             commands={commands}
             commandsNotice={commandsNotice}
             disabled={disabled}
@@ -39,6 +40,8 @@ const input = () => screen.getByRole("textbox", {name: "Message"}) as HTMLTextAr
 const select = (start: number, end = start) => input().setSelectionRange(start, end);
 
 const press = (key: string, options: {ctrlKey?: boolean} = {}) => fireEvent.keyDown(input(), {key, ...options});
+
+const paste = (text: string, files: File[] = []) => fireEvent.paste(input(), {clipboardData: {getData: () => text, files}});
 
 const menuItems = () => [...document.querySelectorAll(".chat-input-suggestion-value")].map((item) => item.textContent);
 
@@ -95,8 +98,30 @@ describe("the chat input", () => {
         render(<Harness initial="ab" />);
 
         select(1);
-        fireEvent.paste(input(), {clipboardData: {getData: () => "x\r\ny\nz\tw"}});
+        paste("x\r\ny\nz\tw");
         expect(input().value).toBe("ax y z wb");
+    });
+
+    it("hands over pasted files and keeps the message, its selection too", () => {
+        const onPasteFiles = vi.fn();
+        const files = [new File(["a"], "a.txt"), new File(["b"], "b.txt")];
+
+        render(<Harness initial="look at this" onPasteFiles={onPasteFiles} />);
+
+        select(0, 4);
+        paste("", files);
+        expect(onPasteFiles).toHaveBeenCalledExactlyOnceWith(files);
+        expect(input().value).toBe("look at this");
+    });
+
+    it("pastes the text when a picture of it comes along, as from Excel", () => {
+        const onPasteFiles = vi.fn();
+
+        render(<Harness onPasteFiles={onPasteFiles} />);
+
+        paste("1\t2", [new File(["x"], "image.png", {type: "image/png"})]);
+        expect(input().value).toBe("1 2");
+        expect(onPasteFiles).not.toHaveBeenCalled();
     });
 
     it("sends on Enter, and leaves arrows, Home, End and shortcuts to the browser", () => {
@@ -124,7 +149,7 @@ describe("the chat input", () => {
         select(2);
         press("a");
         press("Enter");
-        fireEvent.paste(input(), {clipboardData: {getData: () => "x"}});
+        paste("x");
         expect(input().value).toBe("hi");
         expect(onSend).not.toHaveBeenCalled();
     });

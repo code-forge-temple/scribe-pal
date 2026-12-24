@@ -71,14 +71,6 @@
       "count": 1
     }
   },
-  "src/tab/hooks/useKeepInViewport.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "src/tab/services/agenticSignalService/agenticSignalService.ts": {
     "complexity": {
       "count": 1

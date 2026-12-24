@@ -21,6 +21,7 @@ export interface ChatBoxState {
     chatBoxMessage?: string;
     capturedText?: string;
     capturedImage?: string;
+    chatBoxPosition?: {left: string; top: string};
 }
 
 export interface LaunchOptions {
@@ -232,6 +233,12 @@ export class ScribePal {
         return (await this.cdp.send("DOM.getBoxModel", {backendNodeId: node.backendNodeId})).model.width;
     }
 
+    async edges (node: DomNode) {
+        const {border} = (await this.cdp.send("DOM.getBoxModel", {backendNodeId: node.backendNodeId})).model;
+
+        return {top: border[1], right: border[2], bottom: border[5]};
+    }
+
     async call<T> (node: DomNode, functionDeclaration: string, ...args: unknown[]): Promise<T> {
         const {object} = await this.cdp.send("DOM.resolveNode", {backendNodeId: node.backendNodeId});
         const {result} = await this.cdp.send("Runtime.callFunctionOn", {
@@ -309,6 +316,19 @@ export class ScribePal {
 
         await this.chooseFiles(paths);
         await waitFor(async () => (await this.pending()).length >= before + paths.length, `${paths.length} file(s) to attach`);
+    }
+
+    // Drag events of the browser itself, as for files dragged in from the computer.
+    async drag (type: "dragEnter" | "dragOver" | "drop", [x, y]: [number, number], files: string[]) {
+        await this.cdp.send("Input.dispatchDragEvent", {type, x, y, data: {items: [], files, dragOperationsMask: 1}});
+    }
+
+    async dropOn (node: DomNode, files: string[]) {
+        const point = await this.centre(node);
+
+        await this.drag("dragEnter", point, files);
+        await this.drag("dragOver", point, files);
+        await this.drag("drop", point, files);
     }
 
     async selectModel (model: string) {

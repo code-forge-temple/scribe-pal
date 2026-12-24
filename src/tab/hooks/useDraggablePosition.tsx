@@ -18,22 +18,30 @@ type Position = {
     top: string;
 }
 
-type SetPosition = (pos: Position) => void;
-
 type DragState = {
     offsetX: number;
     offsetY: number;
+    startX: number;
+    startY: number;
     isDown: boolean;
+    isDragging: boolean;
 }
+
+// Less is a click whose mouse slipped, which mustn't take the box from its place.
+const DRAG_DISTANCE = 4;
+
+// Versions up to 1.10.0 could save "NaNpx".
+const usable = (saved: string, opening: string) => (saved.includes("NaN") ? opening : saved);
 
 type HandleDrag = (boxRef: React.RefObject<HTMLDivElement | null>, SNAP_DISTANCE?: number) => () => void;
 
 export function useDraggablePosition (
     {tabId, chatBoxId}: DraggableOptions,
     initialPosition: Position = {left: "100px", top: "100px"}
-): [Position, SetPosition, HandleDrag] {
-    const [position, setPosition] = usePersistentState<Position>("chatBoxPosition", initialPosition, {tabId, chatBoxId});
-    const posRef = useRef<DragState>({offsetX: 0, offsetY: 0, isDown: false});
+): [Position, HandleDrag] {
+    const [saved, setPosition] = usePersistentState<Position>("chatBoxPosition", initialPosition, {tabId, chatBoxId});
+    const posRef = useRef<DragState>({offsetX: 0, offsetY: 0, startX: 0, startY: 0, isDown: false, isDragging: false});
+    const position = {left: usable(saved.left, initialPosition.left), top: usable(saved.top, initialPosition.top)};
 
     const handleDrag = (boxRef: React.RefObject<HTMLDivElement | null>, SNAP_DISTANCE: number = 20) => {
         const box = boxRef.current;
@@ -47,16 +55,27 @@ export function useDraggablePosition (
         const handleMouseDown = (e: MouseEvent) => {
             const rect = box.getBoundingClientRect();
 
-            posRef.current.isDown = true;
-            posRef.current.offsetX = rect.left - e.clientX;
-            posRef.current.offsetY = rect.top - e.clientY;
+            posRef.current = {
+                offsetX: rect.left - e.clientX,
+                offsetY: rect.top - e.clientY,
+                startX: e.clientX,
+                startY: e.clientY,
+                isDown: true,
+                isDragging: false,
+            };
         };
 
         const handleMouseMove = (e: MouseEvent) => {
-            if (!posRef.current.isDown) return;
+            const drag = posRef.current;
 
-            let newLeft = e.clientX + posRef.current.offsetX;
-            let newTop = e.clientY + posRef.current.offsetY;
+            if (!drag.isDown) return;
+
+            drag.isDragging ||= Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) >= DRAG_DISTANCE;
+
+            if (!drag.isDragging) return;
+
+            let newLeft = e.clientX + drag.offsetX;
+            let newTop = e.clientY + drag.offsetY;
 
             const {clientWidth: viewportWidth, clientHeight: viewportHeight} = document.documentElement;
             const {offsetWidth: boxWidth, offsetHeight: boxHeight} = box;
@@ -77,8 +96,8 @@ export function useDraggablePosition (
                 newTop = viewportHeight - boxHeight;
             }
 
-            box.style.left = `${newLeft}px`;
-            box.style.top = `${newTop}px`;
+            box.style.setProperty("--chat-box-left", `${newLeft}px`);
+            box.style.setProperty("--chat-box-top", `${newTop}px`);
 
             e.preventDefault();
         };
@@ -87,8 +106,8 @@ export function useDraggablePosition (
             if (posRef.current.isDown) {
                 posRef.current.isDown = false;
                 setPosition({
-                    left: box.style.left,
-                    top: box.style.top
+                    left: box.style.getPropertyValue("--chat-box-left"),
+                    top: box.style.getPropertyValue("--chat-box-top")
                 });
             }
         };
@@ -104,5 +123,5 @@ export function useDraggablePosition (
         };
     };
 
-    return [position, setPosition, handleDrag];
+    return [position, handleDrag];
 }

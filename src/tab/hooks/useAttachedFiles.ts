@@ -19,16 +19,21 @@ export const useAttachedFiles = (ids: ChatBoxIds, chatLog: ChatMessage[], onErro
     // Files kept before they were stored apart have no id, and a message carrying one would fail the background's check.
     const attachedFiles = useMemo(() => stored.filter(isAttachedFile), [stored]);
 
-    const attach = async (files: File[]) => {
-        for (const file of files) {
-            try {
-                const attached = await storeFile(file);
+    const store = async (file: File) => {
+        try {
+            const attached = await storeFile(file);
 
-                setStored((current) => [...current, {...attached, name: uniqueName(attached.name, new Set(current.map(({name}) => name)))}]);
-            } catch (error) {
-                onError(attachErrorText(file, error));
-            }
+            setStored((current) => [...current, {...attached, name: uniqueName(attached.name, new Set(current.map(({name}) => name)))}]);
+        } catch (error) {
+            onError(attachErrorText(file, error));
         }
+    };
+
+    // One after another, so they are listed in their order.
+    const attach = (files: File[]) => {
+        void (async () => {
+            for (const file of files) await store(file);
+        })();
     };
 
     const replaceAttachedFiles = (files: AttachedFile[]) => {

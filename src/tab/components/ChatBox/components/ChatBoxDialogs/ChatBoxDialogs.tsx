@@ -19,7 +19,7 @@ type ChatBoxDialogsProps = {
     capturedText: string;
     capturedImage: string;
     attachedFiles: AttachedFile[];
-    viewedAttachment: {files: AttachedFile[]; index: number} | null;
+    viewedAttachment: ViewedAttachment | null;
     promptMessage: string;
     onCapturedTextSave: (text: string) => void;
     onCapturedImageSave: (image: string) => void;
@@ -28,8 +28,10 @@ type ChatBoxDialogsProps = {
     onClose: () => void;
 };
 
-// One array for every render: the files modal resets its list whenever this changes.
-const NO_FILES: AttachedFile[] = [];
+type ViewedAttachment = {files: AttachedFile[]; index: number};
+
+/** Another file clicked while the viewer is open makes it start anew, at that file. */
+const viewerKey = ({files, index}: ViewedAttachment) => [index, ...files.map(({id}) => id)].join();
 
 export const ChatBoxDialogs = ({
     openDialog,
@@ -61,12 +63,15 @@ export const ChatBoxDialogs = ({
                 visible={openDialog === "attachedFiles"}
                 files={attachedFiles}
                 onUpdate={andClose(onAttachedFilesSave)} />
-            <FilesModal
-                visible={openDialog === "attachmentViewer"}
-                files={viewedAttachment?.files ?? NO_FILES}
-                selectedIndex={viewedAttachment?.index}
-                readOnly={true}
-                onUpdate={onClose} />
+            {viewedAttachment && (
+                <FilesModal
+                    key={viewerKey(viewedAttachment)}
+                    visible={openDialog === "attachmentViewer"}
+                    files={viewedAttachment.files}
+                    selectedIndex={viewedAttachment.index}
+                    readOnly={true}
+                    onUpdate={onClose} />
+            )}
             <ImageModal
                 visible={openDialog === "capturedImage"}
                 imageBase64={captureDraft.image ?? capturedImage}
