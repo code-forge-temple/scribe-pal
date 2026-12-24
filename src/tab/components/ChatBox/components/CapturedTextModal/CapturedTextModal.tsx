@@ -5,35 +5,22 @@
  *    See the LICENSE file in the project root for more information.    *
  ************************************************************************/
 
-import React, {useState, useEffect} from "react";
+import React, {useState} from "react";
 import styles from "./CapturedTextModal.scss?inline";
 import {withShadowStyles} from "../../../../utils/withShadowStyles";
 import {RichTextArea} from "../RichTextArea";
 import {SaveOrCloseLabel} from "../SaveOrCloseLabel";
 
 
-type CapturedTextModalProps = {
-    visible: boolean;
+type CapturedTextDialogProps = {
     richText: string;
     // What's stored: richText is a new capture until Save stores it.
     savedRichText: string;
     onUpdate: (updatedText: string) => void;
 };
 
-export const CapturedTextModal = withShadowStyles(({
-    visible,
-    richText,
-    savedRichText,
-    onUpdate,
-}: CapturedTextModalProps) => {
+const CapturedTextDialog = ({richText, savedRichText, onUpdate}: CapturedTextDialogProps) => {
     const [text, setText] = useState(richText);
-
-    // Reset on each opening: an edit dropped by opening another dialog mustn't come back.
-    useEffect(() => {
-        if (visible) setText(richText);
-    }, [visible, richText]);
-
-    if (!visible) return null;
 
     return (
         <div className="captured-text-modal">
@@ -45,9 +32,14 @@ export const CapturedTextModal = withShadowStyles(({
                 />
             </div>
             <div className="modal-buttons">
-                <button onClick={() => { setText(""); onUpdate(""); }}>Clear</button>
-                <button onClick={() => { onUpdate(text); }}><SaveOrCloseLabel isChanged={text !== savedRichText} /></button>
+                <button onClick={() => onUpdate("")}>Clear</button>
+                <button onClick={() => onUpdate(text)}><SaveOrCloseLabel isChanged={text !== savedRichText} /></button>
             </div>
         </div>
     );
-}, styles);
+};
+
+// Mounted anew on each opening and for each capture: an edit dropped by opening another dialog mustn't come back, nor the last text show first.
+export const CapturedTextModal = withShadowStyles(({visible, ...dialog}: CapturedTextDialogProps & {visible: boolean}) => (
+    visible ? <CapturedTextDialog key={dialog.richText} {...dialog} /> : null
+), styles);
