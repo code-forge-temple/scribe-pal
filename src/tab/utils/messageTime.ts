@@ -24,6 +24,13 @@ export const messageTimeStamp = (sentAt: number): string => {
     return `[${WEEKDAYS[date.getDay()]} ${date.getDate()} ${MONTHS[date.getMonth()]} ${date.getFullYear()}, ${time} ${formatUtcOffset(-date.getTimezoneOffset())}]`;
 };
 
+const DAY = `(?:${WEEKDAYS.join("|")})`;
+const LEADING_STAMP = new RegExp(`^\\s*\\[${DAY} \\d{1,2} (?:${MONTHS.join("|")}) \\d{4}, \\d{2}:\\d{2} GMT(?:[+-]\\d{1,2}(?::\\d{2})?)?\\]\\s*`);
+const UNFINISHED_STAMP = new RegExp(`^\\s*\\[(?:[SMTWF][a-z]?|${DAY}(?: (?:\\d[\\w ,:+-]{0,25})?)?)?$`);
+
+/** A reply without the stamp that small models copy to its start, though they're told not to; nor the start of one while it's being written. */
+export const withoutStamp = (reply: string, isFinished: boolean): string => (!isFinished && UNFINISHED_STAMP.test(reply) ? "" : reply.replace(LEADING_STAMP, ""));
+
 // Without it models don't know today's date, and some comment on the stamp; "trust it" because some (gpt-oss) went
 // by their own sense of the date instead.
 // eslint-disable-next-line max-len

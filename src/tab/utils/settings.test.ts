@@ -8,7 +8,7 @@
 import {describe, expect, it} from "vitest";
 import {CONTEXT_WINDOW_MIN, DEFAULT_CONTEXT_WINDOW, fromDraft, getModelSettings, toDraft, withModelSettings, withoutModelSettings} from "./llmSettings";
 import {isCloudModel, resolveContextLimit} from "./modelContext";
-import {formatUtcOffset, messageTimeStamp} from "./messageTime";
+import {formatUtcOffset, messageTimeStamp, withoutStamp} from "./messageTime";
 import {withKeyedLock} from "./keyedLock";
 
 describe("model settings", () => {
@@ -58,6 +58,24 @@ describe("message time stamps", () => {
         expect(stamp).toMatch(/^\[(Sun|Mon|Tue|Wed|Thu|Fri|Sat) \d{1,2} (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{4}, \d{2}:\d{2} GMT([+-]\d{1,2}(:\d{2})?)?\]$/);
         expect(stamp).toContain(`${String(local.getHours()).padStart(2, "0")}:${String(local.getMinutes()).padStart(2, "0")}`);
         expect(stamp).toContain(` ${local.getDate()} `);
+    });
+
+    it("are left out of the start of a reply, and only there", () => {
+        expect(withoutStamp(`${messageTimeStamp(Date.now())} Hello`, true)).toBe("Hello");
+        expect(withoutStamp("[Sun 1 Nov 2026, 14:03 GMT-5]\n\nHello", true)).toBe("Hello");
+        expect(withoutStamp("[Sun 1 Nov 2026, 14:03 GMT+5:30] Hello", true)).toBe("Hello");
+        expect(withoutStamp("You wrote at [Sun 1 Nov 2026, 14:03 GMT]", true)).toBe("You wrote at [Sun 1 Nov 2026, 14:03 GMT]");
+        expect(withoutStamp("[The docs](https://example.com)", true)).toBe("[The docs](https://example.com)");
+    });
+
+    it("don't show while a reply that may start with one is being written", () => {
+        const reply = "[Sun 1 Nov 2026, 14:03 GMT-5] Hello";
+
+        for (let length = 1; length < reply.indexOf("]"); length++) expect(withoutStamp(reply.slice(0, length), false)).toBe("");
+
+        expect(withoutStamp("[The", false)).toBe("[The");
+        expect(withoutStamp("[Sunday", false)).toBe("[Sunday");
+        expect(withoutStamp("[Sun 1", true)).toBe("[Sun 1");
     });
 });
 

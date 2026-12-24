@@ -65,6 +65,19 @@ describe("streaming a reply", () => {
         expect(chat.setContextUsage).toHaveBeenCalledWith({model: "llama3", promptTokens: 50, replyTokens: 9});
     });
 
+    it("leaves out the time stamp a model copies to the start of its reply", () => {
+        const {chat, onMessage} = open({clearInput: false});
+        const shown = (reply: string, final = false) => {
+            onMessage({success: true, reply, final});
+
+            return (chat.setChatLog.mock.lastCall?.[0] as {text: string}).text;
+        };
+
+        expect(shown("[Thu 24 Dec 20")).toBe("");
+        expect(shown("[Thu 24 Dec 2026, 22:10 GMT+2]\nTok")).toBe("Tok");
+        expect(shown("[Thu 24 Dec 2026, 22:10 GMT+2]\nTokyo.", true)).toBe("Tokyo.");
+    });
+
     it("keeps what stops the reply", () => {
         const close = vi.fn();
 

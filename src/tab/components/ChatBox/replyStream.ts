@@ -8,6 +8,7 @@
 import {EXTENSION_NAME, MESSAGE_TYPES} from "../../../common/constants";
 import {polyfillRuntimeConnect} from "../../privilegedAPIs/privilegedAPIs";
 import {getModelSettings} from "../../utils/llmSettings";
+import {withoutStamp} from "../../utils/messageTime";
 import {ContextUsage, FetchAiResponse, Message} from "../../utils/types";
 import type {ChatSession} from "./session";
 
@@ -38,7 +39,7 @@ export const streamReply = (session: ChatSession, conversation: Message[], pendi
             setChatLog({text: `${EXTENSION_NAME}: Sorry, there was an error: ${response.error}`, messageId: pendingMessageId});
             setIsLLMResponding(false);
         } else {
-            setChatLog({text: response.reply, thinking: response.thinking, messageId: pendingMessageId}, response.final === true);
+            setChatLog({text: withoutStamp(response.reply, response.final), thinking: response.thinking, messageId: pendingMessageId}, response.final === true);
 
             if (response.final) {
                 settled = true;
