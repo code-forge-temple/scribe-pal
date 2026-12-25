@@ -58,14 +58,6 @@
       "count": 1
     }
   },
-  "src/tab/hooks/useContainedWheel.ts": {
-    "complexity": {
-      "count": 1
-    },
-    "sonarjs/expression-complexity": {
-      "count": 1
-    }
-  },
   "src/tab/services/agenticSignalService/agenticSignalService.ts": {
     "complexity": {
       "count": 1

@@ -5,10 +5,15 @@
  *    See the LICENSE file in the project root for more information.    *
  ************************************************************************/
 
-import {useCallback, useRef, useState} from "react";
+import {useCallback, useRef} from "react";
+import {wheelTarget} from "../utils/wheelTarget";
+
+// Less is a finger resting on a touchpad.
+const MIN_SCROLL_UP_PX = 2;
 
 export function useAutoScroll () {
-    const [autoScroll, setAutoScroll] = useState(true);
+    // Not a state: the effect of a render from before the user scrolled up can run after it, and would still follow the reply.
+    const isFollowingRef = useRef(true);
     const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const pendingRef = useRef<Element | null>(null);
     // Last scrollTop we know about (set by our own scrolls or the previous event).
@@ -24,9 +29,19 @@ export function useAutoScroll () {
         lastScrollTopRef.current = chatDiv.scrollTop;
     };
 
+    const scrollToEnd = useCallback((chatDiv: Element | null) => {
+        isFollowingRef.current = true;
+        performScroll(chatDiv);
+    }, []);
+
+    const stopFollowing = () => {
+        isFollowingRef.current = false;
+        pendingRef.current = null;
+    };
+
     const updateScroll = useCallback(
         (chatDiv: Element | null) => {
-            if (!chatDiv || !autoScroll) {
+            if (!chatDiv || !isFollowingRef.current) {
                 return;
             }
 
@@ -49,7 +64,7 @@ export function useAutoScroll () {
                 }, delay);
             }
         },
-        [autoScroll]
+        []
     );
 
     const userInterruptAutoScroll = useCallback(
@@ -60,13 +75,20 @@ export function useAutoScroll () {
             lastScrollTopRef.current = target.scrollTop;
 
             const atBottom = Math.abs(target.scrollHeight - (target.scrollTop + target.clientHeight)) < 5;
-            const scrolledUp = target.scrollTop < previousScrollTop - 2;
+            const scrolledUp = target.scrollTop < previousScrollTop - MIN_SCROLL_UP_PX;
 
             if (!atBottom && scrolledUp) {
-                setAutoScroll(false);
+                stopFollowing();
             }
         },
         []);
 
-    return {updateScroll, setAutoScroll, userInterruptAutoScroll};
+    // Before the chat has moved: with smooth scrolling it starts slowly, and a scroll to the end in that time would cancel it.
+    const wheelInterruptAutoScroll = useCallback((event: WheelEvent) => {
+        if (event.deltaY < -MIN_SCROLL_UP_PX && !event.ctrlKey && wheelTarget(event) === event.currentTarget) {
+            stopFollowing();
+        }
+    }, []);
+
+    return {updateScroll, scrollToEnd, userInterruptAutoScroll, wheelInterruptAutoScroll};
 }

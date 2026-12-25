@@ -50,6 +50,29 @@ test("the wheel over the chat scrolls the chat, never the page", async () => {
     expect.soft(await pageScroll(), "at the chat's end, more turns leave the page where it is").toBe(0);
 });
 
+test("a scroll up while a reply is written stays, and the button at the end follows it again", async () => {
+    const {app, backend} = suite;
+    const chatLog = await app.node(byClass("chat-log"));
+    const toEnd = () => app.call<number>(chatLog, "function () { return this.scrollHeight - this.clientHeight - this.scrollTop; }");
+
+    backend.replies.push({content: "One more line of the reply.\n\n".repeat(25), wordMs: 40});
+    await app.type("write a lot");
+    await app.page.keyboard.press("Enter");
+    await app.page.mouse.move(...await app.centre(chatLog));
+
+    // Several times: whether the chat jumped back depended on the moment.
+    for (let turn = 1; turn <= 5; turn++) {
+        await app.click(await app.node(byClass("scroll-to-end")));
+        await expect.poll(toEnd, "it follows the reply").toBeLessThan(60);
+        await app.page.mouse.move(...await app.centre(chatLog));
+        await app.page.mouse.wheel(0, -300);
+        await app.page.waitForTimeout(400);
+        expect.soft(await toEnd(), `turn ${turn}`).toBeGreaterThan(200);
+    }
+
+    await expect.poll(() => app.inputDisabled(), "the reply ends").toBe(false);
+});
+
 test("the wheel over the header leaves the page", async () => {
     await wheelAt(await suite.app.centre(await suite.app.node(byClass("chat-box-header"))), 600, 3);
     expect(await pageScroll()).toBe(0);

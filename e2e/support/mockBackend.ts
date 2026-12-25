@@ -30,7 +30,8 @@ export interface CommandBody {
     value: {text: string; files: CommandFileBody[]};
 }
 
-export type OllamaReply = string | {content: string; thinking?: string; pauseMs?: number};
+/** `wordMs`: writes it word by word, this long apart. */
+export type OllamaReply = string | {content: string; thinking?: string; pauseMs?: number; wordMs?: number};
 
 export type ListingAnswer = "commands" | "plain500" | "html" | "plain404" | "unauthorized";
 
@@ -185,7 +186,7 @@ export class MockBackend {
     }
 
     private async streamReply (response: http.ServerResponse, reply: OllamaReply) {
-        const {content, thinking, pauseMs = 0} = typeof reply === "string" ? {content: reply} : reply;
+        const {content, thinking, pauseMs = 0, wordMs} = typeof reply === "string" ? {content: reply} : reply;
         const line = (message: Record<string, string>, done = false, extra = {}) => {
             response.write(`${JSON.stringify({message: {role: "assistant", content: "", ...message}, done, ...extra})}\n`);
         };
@@ -199,9 +200,14 @@ export class MockBackend {
         if (response.destroyed) return;
 
         const half = Math.ceil(content.length / 2);
+        const parts = wordMs ? content.split(/(?<= )/) : [content.slice(0, half), content.slice(half)];
 
-        line({content: content.slice(0, half)});
-        line({content: content.slice(half)});
+        for (const part of parts) {
+            line({content: part});
+
+            if (wordMs) await wait(wordMs);
+        }
+
         line({}, true, {prompt_eval_count: 50, eval_count: 9});
         response.end();
     }
