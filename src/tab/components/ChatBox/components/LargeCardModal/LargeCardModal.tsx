@@ -5,22 +5,21 @@
  *    See the LICENSE file in the project root for more information.    *
  ************************************************************************/
 
-import React from "react";
-import {ChartCard} from "../../cards/chart/ChartCard";
-import type {ShownChart} from "../../cards/chart/openChart";
+import React, {Fragment} from "react";
+import type {LargeCard} from "../../cards/openLarge";
 import {withShadowStyles} from "../../../../utils/withShadowStyles";
-import styles from "./ChartModal.scss?inline";
+import styles from "./LargeCardModal.scss?inline";
 
-type ChartModalProps = {
+type LargeCardModalProps = {
     /** Undefined while the dialog is closed. */
-    shown?: ShownChart;
+    shown?: LargeCard;
     onClose: () => void;
 };
 
-export const ChartModal = withShadowStyles(({shown, onClose}: ChartModalProps) => (
+export const LargeCardModal = withShadowStyles(({shown, onClose}: LargeCardModalProps) => (
     shown ? (
-        <div className="chart-modal">
-            <ChartCard key={shown.opening} chart={shown.chart} hiddenAtFirst={shown.hidden} isLarge={true} />
+        <div className="large-card-modal">
+            <Fragment key={shown.opening}>{shown.card}</Fragment>
             <div className="modal-buttons">
                 <button onClick={onClose}>Close</button>
             </div>

@@ -10,9 +10,7 @@ import React from "react";
 import {beforeEach, describe, expect, it, vi} from "vitest";
 import {fireEvent, render, screen} from "@testing-library/react";
 import {ChartBlock} from "./ChartBlock";
-import {ChartCard} from "./ChartCard";
-import {readChartBlock} from "./chartData";
-import {OpenChartContext, OpenedChart} from "./openChart";
+import {OpenLargeContext} from "../openLarge";
 
 // jsdom has no canvas.
 const {drawn, FakeChart} = vi.hoisted(() => {
@@ -84,17 +82,15 @@ describe("a chart block in a reply", () => {
     });
 
     it("opens large with the lines hidden in it, where it can't be opened again", () => {
-        const openChart = vi.fn<(opened: OpenedChart) => void>();
-        const {unmount} = render(<OpenChartContext.Provider value={openChart}><ChartBlock code={TWO_LINES} isWriting={false} /></OpenChartContext.Provider>);
+        const openLarge = vi.fn<(card: React.ReactElement) => void>();
+        const {unmount} = render(<OpenLargeContext.Provider value={openLarge}><ChartBlock code={TWO_LINES} isWriting={false} /></OpenLargeContext.Provider>);
 
         fireEvent.click(screen.getByRole("button", {name: "Tokyo"}));
         fireEvent.click(screen.getByRole("button", {name: "Open large"}));
-        expect(openChart).toHaveBeenCalledExactlyOnceWith({chart: readChartBlock(TWO_LINES), hidden: [1]});
+        expect(openLarge).toHaveBeenCalledOnce();
         unmount();
 
-        const [{chart, hidden}] = openChart.mock.calls[0];
-
-        render(<ChartCard chart={chart} hiddenAtFirst={hidden} isLarge={true} />);
+        render(openLarge.mock.calls[0][0]);
         expect(screen.getByRole("button", {name: "Tokyo"})).toHaveAttribute("aria-pressed", "false");
         expect(screen.queryByRole("button", {name: "Open large"})).not.toBeInTheDocument();
     });

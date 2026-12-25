@@ -31,7 +31,7 @@ import {useInterruptedReplies} from "./hooks/useInterruptedReplies";
 import type {ChatSession, ChatState} from "./session";
 import {sendChat} from "./sendChat";
 import {copyMessage, deleteMessage, MessageContext, resendMessage, runSuggestion, shareMessageHistory, skipSuggestion} from "./messageActions";
-import {OpenChartContext} from "./cards/chart/openChart";
+import {OpenLargeContext} from "./cards/openLarge";
 import {ChatBoxDialogs} from "./components/ChatBoxDialogs";
 import {ChatBoxTools} from "./components/ChatBoxTools";
 import {ResizeEdges} from "./components/ResizeEdges";
@@ -52,7 +52,7 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
     const [isLLMResponding, setIsLLMResponding] = useState<boolean>(false);
     const [capturedText, setCapturedText] = usePersistentState<string>("capturedText", "", {tabId, chatBoxId});
     const [capturedImage, setCapturedImage] = usePersistentState<string>("capturedImage", "", {tabId, chatBoxId});
-    const {openDialog, captureDraft, viewedFile, shownChart, openChart, showDialog, viewFile, selectFile} = useChatDialogs();
+    const {openDialog, captureDraft, viewedFile, largeCard, openLarge, showDialog, viewFile, selectFile} = useChatDialogs();
     const [promptMessage, setPromptMessage, isPromptMessageLoaded] = usePersistentState<string>("promptMessage", "", {tabId, chatBoxId});
 
     const notify = (text: string) => setChatLog({text: `${EXTENSION_NAME}: ${text}`, sender: EXTENSION_NAME});
@@ -146,7 +146,7 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
             />
             {!isMinimized && (
                 <>
-                    <OpenChartContext.Provider value={openChart}>
+                    <OpenLargeContext.Provider value={openLarge}>
                         <ChatLog
                             messages={chatLog}
                             isMinimized={isMinimized}
@@ -160,7 +160,7 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
                             onSkipSuggestion={(messageId: string) => skipSuggestion(context, messageId)}
                             onViewAttachment={(files, id) => viewFile("attachmentViewer", {files, id})}
                         />
-                    </OpenChartContext.Provider>
+                    </OpenLargeContext.Provider>
                     <ChatBoxTools
                         modelName={selectedModel}
                         capturedText={capturedText}
@@ -182,7 +182,7 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
                         capturedImage={capturedImage}
                         attachedFiles={attachedFiles}
                         viewedFile={viewedFile}
-                        shownChart={shownChart}
+                        largeCard={largeCard}
                         onSelectFile={selectFile}
                         promptMessage={promptMessage}
                         onCapturedTextSave={setCapturedText}

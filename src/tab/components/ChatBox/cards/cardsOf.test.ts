@@ -39,6 +39,18 @@ describe("the cards of a command's result", () => {
         for (const other of others) expect(readableResult(other)).toBe(other);
     });
 
+    it("read as words where their data says little: a structure, unless it can't be drawn", () => {
+        const insulin = {card: "structure", data: {source: "alphafold", id: "P01308", name: "Insulin"}};
+        const unknown = {card: "structure", data: {source: "alphafold", id: "insulin"}};
+        const words = "3D structure: Insulin, AlphaFold DB P01308";
+
+        expect(readableResult(insulin)).toBe(words);
+        expect(readableResult(["A hormone.", insulin])).toBe(`A hormone.\n\n${words}`);
+        expect(withDrawnNotes(`A hormone.\n\n${words}`, [insulin])).toMatch(/^A hormone\.\n\nThe user already sees the 3D structure[^\n]+\n\n3D structure: Insulin/);
+        expect(readableResult(unknown)).toBe(unknown);
+        expect(withDrawnNotes("A hormone.", [unknown])).toBeUndefined();
+    });
+
     it("are named to the model right before the first one, once a kind, when they can be drawn", () => {
         const content = readableResult(["It rose.", CHART, CHART]) as string;
         const noted = withDrawnNotes(content, [CHART, CHART]);

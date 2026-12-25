@@ -7,10 +7,13 @@
 
 import {jsonBlock} from "../../../utils/agenticSignal";
 import {ResultCard} from "../../../utils/types";
+import {readStructure, structureReference} from "../../../utils/structureData";
 import {readChart} from "./chart/chartData";
 
 type CardKind = {
     canDraw: (data: unknown) => boolean;
+    /** What the model reads in place of data that tells it little; none for data it can't draw. */
+    inWords?: (data: unknown) => string | undefined;
     /** Told to the model of one that is drawn under its reply. */
     drawnNote: string;
 };
@@ -21,6 +24,16 @@ const KINDS: Record<string, CardKind> = {
         canDraw: (data) => readChart(data) !== undefined,
         drawnNote: "The user already sees these numbers as a chart, right under your reply. So write no list or table of them and no chart:"
             + " only say in a sentence or two what they show, naming the highest, the lowest or a turning point.",
+    },
+    structure: {
+        canDraw: (data) => readStructure(data) !== undefined,
+        inWords: (data) => {
+            const structure = readStructure(data);
+
+            return structure && `3D structure: ${structure.name ? `${structure.name}, ` : ""}${structureReference(structure)}`;
+        },
+        drawnNote: "The user already sees the 3D structure named here, drawn right under your reply. Answer from the rest of the result:"
+            + " don't describe the picture, and don't offer to show one.",
     },
 };
 
@@ -43,14 +56,20 @@ export const cardsOf = (result: unknown): ResultCard[] => {
     return Array.isArray(result) ? result.filter(isResultCard) : [];
 };
 
+const inWords = (card: ResultCard) => cardKind(card).inWords?.(card.data);
+
+const cardText = (card: ResultCard) => inWords(card) ?? jsonBlock(card);
+
 /** A list of texts and cards, such as an analysis with its chart, as one text, its cards last, since a cut takes the end; any other result as it is. */
 export const readableResult = (result: unknown): unknown => {
+    if (isResultCard(result)) return inWords(result) ?? result;
+
     if (!Array.isArray(result) || !result.some(isResultCard)) return result;
 
     const texts = result.filter((part): part is string => typeof part === "string");
     const cards = cardsOf(result);
 
-    return texts.length + cards.length === result.length ? [...texts, ...cards.map(jsonBlock)].join("\n\n") : result;
+    return texts.length + cards.length === result.length ? [...texts, ...cards.map(cardText)].join("\n\n") : result;
 };
 
 /** What the model is told of the cards drawn under its reply; empty when none can be. */
@@ -68,7 +87,7 @@ export const withDrawnNotes = (content: string, cards: ResultCard[] = []): strin
     if (!notes) return undefined;
 
     // Its start is enough: the block's end can be cut.
-    const at = content.indexOf(jsonBlock(cards[0]).slice(0, 40));
+    const at = content.indexOf(cardText(cards[0]).slice(0, 40));
 
     return at === -1 ? `${content}\n\n${notes}` : `${content.slice(0, at)}${notes}\n\n${content.slice(at)}`;
 };

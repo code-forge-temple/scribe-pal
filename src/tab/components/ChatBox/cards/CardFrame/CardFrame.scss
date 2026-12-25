@@ -1,0 +1,50 @@
+@use "../../../../styles/variables.scss" as vars;
+
+.card-frame {
+    display: block;
+    position: relative;
+    padding: 10px;
+    border: 1px solid #cecece;
+    border-radius: 6px;
+
+    &.large {
+        padding: 0;
+        border: none;
+    }
+
+    .card-enlarge {
+        position: absolute;
+        top: 8px;
+        right: 8px;
+        cursor: pointer;
+        color: #888;
+
+        &:hover {
+            color: vars.$default-hover-color;
+        }
+
+        svg {
+            display: block;
+            width: 18px;
+            height: 18px;
+        }
+    }
+
+    .card-title {
+        display: block;
+        // Room for the button.
+        margin: 0 24px 4px 0;
+        font-weight: bold;
+    }
+}
+
+.card-note {
+    display: block;
+    color: #888;
+    font-size: 12px;
+    font-style: italic;
+}
+
+.dark-theme .card-frame {
+    border-color: rgba(255, 255, 255, 0.15);
+}

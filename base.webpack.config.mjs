@@ -81,6 +81,9 @@ const baseConfig = (browser, manifestFile) => ({
             patterns: [
                 {from: path.resolve("src/popup/popup.html"), to: "."},
                 {from: path.resolve("src/popup/assets"), to: "assets"},
+                // Put into a page only when a chat there shows a molecule (serviceWorker/handlers/structures.ts).
+                {from: path.resolve("node_modules/3dmol/build/3Dmol-min.js"), to: "3dmol.js"},
+                {from: path.resolve("node_modules/3dmol/LICENSE"), to: "3dmol.LICENSE.txt", toType: "file"},
                 {
                     from: path.resolve(manifestFile),
                     to: "./manifest.json",

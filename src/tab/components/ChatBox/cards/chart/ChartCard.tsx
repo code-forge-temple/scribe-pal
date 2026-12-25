@@ -7,11 +7,11 @@
 
 import React, {useContext, useEffect, useRef, useState} from "react";
 import {CategoryScale, Chart, LinearScale, LineController, LineElement, Plugin, PointElement, ScriptableContext, Tooltip} from "chart.js";
-import EnlargeSvg from "../../../../assets/enlarge.svg";
 import {withShadowStyles} from "../../../../utils/withShadowStyles";
+import {CardFrame} from "../CardFrame";
+import {OpenLargeContext} from "../openLarge";
 import styles from "./ChartCard.scss?inline";
 import {LineChartData} from "./chartData";
-import {OpenChartContext} from "./openChart";
 
 Chart.register(CategoryScale, LinearScale, LineController, LineElement, PointElement, Tooltip);
 
@@ -61,7 +61,6 @@ const draw = (canvas: HTMLCanvasElement, {labels, lines}: LineChartData) => new 
 type ChartCardProps = {
     chart: LineChartData;
     hiddenAtFirst?: number[];
-    /** In the dialog, which it fills. */
     isLarge?: boolean;
 };
 
@@ -72,7 +71,7 @@ export const ChartCard = withShadowStyles(({chart, hiddenAtFirst = NONE, isLarge
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const drawnRef = useRef<Chart<"line"> | null>(null);
     const [hidden, setHidden] = useState(hiddenAtFirst);
-    const openChart = useContext(OpenChartContext);
+    const openLarge = useContext(OpenLargeContext);
 
     useEffect(() => {
         if (!canvasRef.current) return;
@@ -94,13 +93,12 @@ export const ChartCard = withShadowStyles(({chart, hiddenAtFirst = NONE, isLarge
     const toggle = (index: number) => setHidden(hidden.includes(index) ? hidden.filter((line) => line !== index) : [...hidden, index]);
 
     return (
-        <span className="chart-card">
-            {!isLarge && (
-                <button className="chart-enlarge" title="Open large" aria-label="Open large" onClick={() => openChart({chart, hidden})}>
-                    <EnlargeSvg />
-                </button>
-            )}
-            {title && <span className="chart-title">{title}</span>}
+        <CardFrame
+            className="chart-card"
+            isLarge={isLarge}
+            onEnlarge={() => openLarge(<ChartCard chart={chart} hiddenAtFirst={hidden} isLarge={true} />)}
+        >
+            {title && <span className="card-title">{title}</span>}
             {(lines.length > 1 || lines[0].name !== title) && (
                 <span className="chart-lines">
                     {lines.map(({name, color}, index) => (
@@ -119,6 +117,6 @@ export const ChartCard = withShadowStyles(({chart, hiddenAtFirst = NONE, isLarge
             <span className="chart-area">
                 <canvas ref={canvasRef} role="img" aria-label={`Line chart: ${title ?? lines.map(({name}) => name).join(", ")}`} />
             </span>
-        </span>
+        </CardFrame>
     );
 }, styles);

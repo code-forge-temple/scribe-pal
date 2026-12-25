@@ -84,7 +84,7 @@ export type CommandResults = {
     cards?: ResultCard[];
 }
 
-export type ChatDialog = "capturedText" | "capturedImage" | "attachedFiles" | "attachmentViewer" | "chart" | "prompt" | "modelSettings" | "newModel";
+export type ChatDialog = "capturedText" | "capturedImage" | "attachedFiles" | "attachmentViewer" | "largeCard" | "prompt" | "modelSettings" | "newModel";
 
 export type ChatBoxIds = {
     tabId: number;

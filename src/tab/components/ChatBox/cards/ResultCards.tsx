@@ -5,22 +5,38 @@
  *    See the LICENSE file in the project root for more information.    *
  ************************************************************************/
 
-import React, {useMemo} from "react";
-import {CommandResults, ResultCard} from "../../../utils/types";
-import {withShadowStyles} from "../../../utils/withShadowStyles";
+import React, {ComponentType, useMemo} from "react";
+import {readStructure, structureReference} from "../../../utils/structureData";
+import {CommandResults} from "../../../utils/types";
+import {CardNote} from "./CardFrame";
 import {ChartCard} from "./chart/ChartCard";
 import {readChart} from "./chart/chartData";
-import styles from "./chart/ChartCard.scss?inline";
+import {StructureCard} from "./structure/StructureCard";
 
-const ChartResult = withShadowStyles(({card}: {card: ResultCard}) => {
-    const chart = useMemo(() => readChart(card.data), [card]);
+const Unreadable = ({what}: {what: string}) => <CardNote>The result&apos;s {what} can&apos;t be drawn: its data isn&apos;t in a form ScribePal reads.</CardNote>;
 
-    return chart
-        ? <ChartCard chart={chart} />
-        : <span className="chart-note" role="note">The result&apos;s chart can&apos;t be drawn: its data isn&apos;t in a form ScribePal reads.</span>;
-}, styles);
+const ChartResult = ({data}: {data: unknown}) => {
+    const chart = useMemo(() => readChart(data), [data]);
+
+    return chart ? <ChartCard chart={chart} /> : <Unreadable what="chart" />;
+};
+
+const StructureResult = ({data}: {data: unknown}) => {
+    const structure = useMemo(() => readStructure(data), [data]);
+
+    return structure ? <StructureCard key={structureReference(structure)} structure={structure} /> : <Unreadable what="3D structure" />;
+};
+
+// By the names in cardsOf.ts.
+const RESULTS: Record<string, ComponentType<{data: unknown}>> = {chart: ChartResult, structure: StructureResult};
 
 /** The cards of a command's result, under its reply. */
 export const ResultCards = React.memo(({results}: {results?: CommandResults}) => (
-    <>{results?.cards?.map((card, index) => <ChartResult key={index} card={card} />)}</>
+    <>
+        {results?.cards?.map(({card, data}, index) => {
+            const Result = RESULTS[card.toLowerCase()];
+
+            return <Result key={index} data={data} />;
+        })}
+    </>
 ));

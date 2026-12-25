@@ -20,6 +20,7 @@
         "build": "npm run lint && concurrently \"npm run build:chrome\" \"npm run build:firefox\""
     },
     "dependencies": {
+        "3dmol": "~3.0.0",
         "chart.js": "^4.6.4",
         "crypto-browserify": "^3.12.1",
         "ollama": "^0.6.3",

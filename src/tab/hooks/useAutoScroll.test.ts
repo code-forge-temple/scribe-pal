@@ -68,10 +68,12 @@ describe("the chat's scrolling while a reply is written", () => {
 
         write();
         write();
+        expect(log.style.getPropertyValue("overflow-anchor")).toBe("none");
 
         const {updateScroll} = hook.current;
 
         scrollTo(500);
+        expect(log.style.getPropertyValue("overflow-anchor"), "the browser keeps the user's place").toBe("");
         // The effect of the render before the scroll: React runs it only now.
         act(() => updateScroll(log));
         act(() => { vi.runAllTimers(); });
@@ -128,7 +130,7 @@ describe("the chat's scrolling while a reply is written", () => {
         expect(log.scrollTop).toBe(920);
     });
 
-    it("goes on when the wheel turns down, zooms, or scrolls something in the chat", () => {
+    it("goes on when the wheel turns down, zooms, or is taken by something in the chat", () => {
         const {log, write} = startReply();
         const {log: codeBlock} = makeScroller(300);
 
@@ -138,6 +140,11 @@ describe("the chat's scrolling while a reply is written", () => {
         codeBlock.dispatchEvent(new WheelEvent("wheel", {deltaY: -100, bubbles: true}));
         log.dispatchEvent(new WheelEvent("wheel", {deltaY: 100}));
         log.dispatchEvent(new WheelEvent("wheel", {deltaY: -100, ctrlKey: true}));
+
+        const zoomed = new WheelEvent("wheel", {deltaY: -100, cancelable: true});
+
+        zoomed.preventDefault();
+        log.dispatchEvent(zoomed);
         write();
         act(() => { vi.runAllTimers(); });
         expect(log.scrollTop).toBe(940);

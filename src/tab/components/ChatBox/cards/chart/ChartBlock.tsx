@@ -6,10 +6,9 @@
  ************************************************************************/
 
 import React, {useMemo} from "react";
-import {withShadowStyles} from "../../../../utils/withShadowStyles";
 import {HighlightedCode} from "../../../HighlightedCode";
+import {CardNote} from "../CardFrame";
 import {ChartCard} from "./ChartCard";
-import styles from "./ChartCard.scss?inline";
 import {readChartBlock} from "./chartData";
 
 type ChartBlockProps = {
@@ -19,18 +18,18 @@ type ChartBlockProps = {
 };
 
 /** A ```chart block of a reply. Kept while its code stays the same, or the chart would be drawn anew with every piece of the reply. */
-export const ChartBlock = withShadowStyles(React.memo(({code, isWriting}: ChartBlockProps) => {
+export const ChartBlock = React.memo(({code, isWriting}: ChartBlockProps) => {
     const chart = useMemo(() => readChartBlock(code), [code]);
 
     // By its code: a reply sent again can bring another chart here, which mustn't start with this one's hidden lines.
     if (chart) return <ChartCard key={code} chart={chart} />;
 
-    if (isWriting) return <span className="chart-note" role="status">Drawing chart…</span>;
+    if (isWriting) return <CardNote role="status">Drawing chart…</CardNote>;
 
     return (
         <>
-            <span className="chart-note" role="note">This chart can&apos;t be drawn: its data isn&apos;t in a form ScribePal reads.</span>
+            <CardNote>This chart can&apos;t be drawn: its data isn&apos;t in a form ScribePal reads.</CardNote>
             <HighlightedCode code={code} language="json" />
         </>
     );
-}), styles);
+});

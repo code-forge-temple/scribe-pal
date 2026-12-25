@@ -10,7 +10,7 @@ import type {ErrorResponse} from "../utils/types";
 
 export type Respond = (response?: unknown) => void;
 
-export type MessageRequest = {type: string; model?: string};
+export type MessageRequest = {type: string; model?: string; structure?: unknown};
 
 // True when the answer comes later: the channel stays open until it's sent.
 export type MessageHandler = (request: MessageRequest, sender: chrome.runtime.MessageSender, respond: Respond) => true | undefined;

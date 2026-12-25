@@ -50,6 +50,7 @@ const mocks = vi.hoisted(() => ({
     setTabStorage: vi.fn(async () => {}),
     captureVisibleTab: vi.fn(),
     executeScript: vi.fn(),
+    downloadStructure: vi.fn(),
 }));
 
 vi.mock("../common/browser", () => ({browser: {
@@ -69,6 +70,7 @@ vi.mock("../common/browser", () => ({browser: {
 
 vi.mock("./services/ollamaService", () => ({OllamaService: {getInstance: () => mocks.ollama, reloadInstance: mocks.reloadInstance}}));
 vi.mock("./services/agenticSignalService", () => ({AgenticSignalService: {getInstance: () => mocks.agenticSignal}}));
+vi.mock("./services/structureService", () => ({downloadStructure: mocks.downloadStructure}));
 vi.mock("./services/attachedFileStore", () => ({
     commandBodyWithFiles: mocks.commandBodyWithFiles,
     deleteAttachedFiles: mocks.deleteAttachedFiles,
@@ -170,6 +172,26 @@ describe("the service worker", () => {
 
         mocks.deleteAttachedFiles.mockRejectedValueOnce(new Error("quota"));
         expect((await send({type: MESSAGE_TYPES.DELETE_ATTACHED_FILES, ids: ["a"]})).respond).toHaveBeenCalledWith({success: false, error: "quota"});
+    });
+
+    it("puts the 3D library into the asking tab, and downloads a structure for it", async () => {
+        mocks.executeScript.mockResolvedValueOnce([]);
+
+        const library = await send({type: MESSAGE_TYPES.LOAD_3D_LIBRARY}, {tab: {id: 8}});
+
+        expect(library.respond).toHaveBeenCalledExactlyOnceWith({success: true});
+        expect(mocks.executeScript).toHaveBeenLastCalledWith({target: {tabId: 8}, files: ["3dmol.js"]});
+
+        mocks.downloadStructure.mockResolvedValueOnce({state: "missing"});
+
+        const structure = await send({type: MESSAGE_TYPES.FETCH_STRUCTURE, structure: {source: "pdb", id: "4ins"}});
+
+        expect(structure.respond).toHaveBeenCalledExactlyOnceWith({state: "missing"});
+        expect(mocks.downloadStructure).toHaveBeenCalledExactlyOnceWith({source: "pdb", id: "4INS"});
+
+        const none = await send({type: MESSAGE_TYPES.FETCH_STRUCTURE, structure: {source: "pdb", id: "../4INS"}});
+
+        expect(none.respond).toHaveBeenCalledExactlyOnceWith({state: "failed", reason: "No structure provided"});
     });
 
     it("captures the asking tab's own window", async () => {

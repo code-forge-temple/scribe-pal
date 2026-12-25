@@ -28,4 +28,6 @@ export const MESSAGE_TYPES = {
     STORE_ATTACHED_FILE: "storeAttachedFile",
     READ_ATTACHED_FILE: "readAttachedFile",
     DELETE_ATTACHED_FILES: "deleteAttachedFiles",
+    LOAD_3D_LIBRARY: "load3dLibrary",
+    FETCH_STRUCTURE: "fetchStructure",
 } as const;

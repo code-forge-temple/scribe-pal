@@ -9,9 +9,10 @@ import {MessageHandler, MessageRequest, Respond} from "./answer";
 import {agenticSignalHandlers} from "./handlers/agenticSignal";
 import {attachedFileHandlers} from "./handlers/attachedFiles";
 import {ollamaHandlers} from "./handlers/ollama";
+import {structureHandlers} from "./handlers/structures";
 import {tabHandlers} from "./handlers/tabs";
 
-const handlers: Record<string, MessageHandler> = {...tabHandlers, ...ollamaHandlers, ...agenticSignalHandlers, ...attachedFileHandlers};
+const handlers: Record<string, MessageHandler> = {...tabHandlers, ...ollamaHandlers, ...agenticSignalHandlers, ...attachedFileHandlers, ...structureHandlers};
 
 export const onMessage = (request: MessageRequest, sender: chrome.runtime.MessageSender, respond: Respond) => {
     // Own keys only: `in` would take "toString" for a message type.
