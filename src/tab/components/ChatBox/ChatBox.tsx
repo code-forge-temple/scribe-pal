@@ -31,6 +31,7 @@ import {useInterruptedReplies} from "./hooks/useInterruptedReplies";
 import type {ChatSession, ChatState} from "./session";
 import {sendChat} from "./sendChat";
 import {copyMessage, deleteMessage, MessageContext, resendMessage, runSuggestion, shareMessageHistory, skipSuggestion} from "./messageActions";
+import {OpenChartContext} from "./cards/chart/openChart";
 import {ChatBoxDialogs} from "./components/ChatBoxDialogs";
 import {ChatBoxTools} from "./components/ChatBoxTools";
 
@@ -50,7 +51,7 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
     const [isLLMResponding, setIsLLMResponding] = useState<boolean>(false);
     const [capturedText, setCapturedText] = usePersistentState<string>("capturedText", "", {tabId, chatBoxId});
     const [capturedImage, setCapturedImage] = usePersistentState<string>("capturedImage", "", {tabId, chatBoxId});
-    const {openDialog, captureDraft, viewedFile, showDialog, viewFile, selectFile} = useChatDialogs();
+    const {openDialog, captureDraft, viewedFile, shownChart, openChart, showDialog, viewFile, selectFile} = useChatDialogs();
     const [promptMessage, setPromptMessage, isPromptMessageLoaded] = usePersistentState<string>("promptMessage", "", {tabId, chatBoxId});
 
     const notify = (text: string) => setChatLog({text: `${EXTENSION_NAME}: ${text}`, sender: EXTENSION_NAME});
@@ -146,19 +147,21 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
             />
             {!isMinimized && (
                 <>
-                    <ChatLog
-                        messages={chatLog}
-                        isMinimized={isMinimized}
-                        isResponding={isLLMResponding}
-                        onDeleteMessage={(messageId: string) => deleteMessage(context, messageId)}
-                        onCopyMessage={(messageId: string) => copyMessage(chatLog, messageId)}
-                        onResendMessage={(messageIndex: number) => resendMessage(context, messageIndex)}
-                        onShareMessageHistory={(messageIndex: number) => shareMessageHistory(chatLog, messageIndex)}
-                        commandNames={commandNames}
-                        onRunSuggestion={(suggestion: string) => runSuggestion(context, suggestion)}
-                        onSkipSuggestion={(messageId: string) => skipSuggestion(context, messageId)}
-                        onViewAttachment={(files, id) => viewFile("attachmentViewer", {files, id})}
-                    />
+                    <OpenChartContext.Provider value={openChart}>
+                        <ChatLog
+                            messages={chatLog}
+                            isMinimized={isMinimized}
+                            isResponding={isLLMResponding}
+                            onDeleteMessage={(messageId: string) => deleteMessage(context, messageId)}
+                            onCopyMessage={(messageId: string) => copyMessage(chatLog, messageId)}
+                            onResendMessage={(messageIndex: number) => resendMessage(context, messageIndex)}
+                            onShareMessageHistory={(messageIndex: number) => shareMessageHistory(chatLog, messageIndex)}
+                            commandNames={commandNames}
+                            onRunSuggestion={(suggestion: string) => runSuggestion(context, suggestion)}
+                            onSkipSuggestion={(messageId: string) => skipSuggestion(context, messageId)}
+                            onViewAttachment={(files, id) => viewFile("attachmentViewer", {files, id})}
+                        />
+                    </OpenChartContext.Provider>
                     <ChatBoxTools
                         modelName={selectedModel}
                         capturedText={capturedText}
@@ -180,6 +183,7 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
                         capturedImage={capturedImage}
                         attachedFiles={attachedFiles}
                         viewedFile={viewedFile}
+                        shownChart={shownChart}
                         onSelectFile={selectFile}
                         promptMessage={promptMessage}
                         onCapturedTextSave={setCapturedText}

@@ -1,0 +1,32 @@
+@use "../../../../../common/styles/variables.scss" as commonVars;
+@use "../../../../styles/mixins.scss" as mixins;
+
+.chart-modal {
+    @include mixins.modal-window;
+    width: 1100px;
+    max-width: 100%;
+
+    .chart-card {
+        border: none;
+        padding: 0;
+
+        .chart-area {
+            height: 60vh;
+        }
+    }
+
+    .modal-buttons {
+        display: flex;
+        justify-content: flex-end;
+        margin-top: 10px;
+
+        button {
+            @include mixins.button-style;
+        }
+    }
+}
+
+.dark-theme .chart-modal {
+    background: commonVars.$dark-theme-primary-color;
+    border-color: commonVars.$dark-theme-primary-color;
+}

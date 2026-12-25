@@ -8,6 +8,8 @@
 import React from "react";
 import {AttachedFile, ChatDialog} from "../../../../utils/types";
 import {CapturedTextModal} from "../CapturedTextModal";
+import type {ShownChart} from "../../cards/chart/openChart";
+import {ChartModal} from "../ChartModal";
 import type {CaptureDraft} from "../ChatBoxTools";
 import {FilesModal} from "../FilesModal";
 import {ImageModal} from "../ImageModal";
@@ -23,6 +25,7 @@ type ChatBoxDialogsProps = {
     capturedImage: string;
     attachedFiles: AttachedFile[];
     viewedFile: ViewedFile;
+    shownChart?: ShownChart;
     promptMessage: string;
     onSelectFile: (id: string) => void;
     onCapturedTextSave: (text: string) => void;
@@ -39,6 +42,7 @@ export const ChatBoxDialogs = ({
     capturedImage,
     attachedFiles,
     viewedFile,
+    shownChart,
     promptMessage,
     onSelectFile,
     onCapturedTextSave,
@@ -72,6 +76,7 @@ export const ChatBoxDialogs = ({
                 readOnly={true}
                 onSelect={onSelectFile}
                 onUpdate={onClose} />
+            <ChartModal shown={shownChart} onClose={onClose} />
             <ImageModal
                 visible={openDialog === "capturedImage"}
                 imageBase64={captureDraft.image ?? capturedImage}

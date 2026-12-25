@@ -118,6 +118,11 @@ export class ScribePal {
             chatBoxPosition: {left: "calc(100% - 600px)", top: "5px"},
             ...state,
         }}}}});
+        await this.reload();
+    }
+
+    // The chat scrolls to its end once more 200 ms after it appears: a click before that can land beside its target.
+    async reload () {
         await this.page.reload();
         await this.node(MESSAGE_INPUT, "first", 10000);
         await this.page.waitForTimeout(800);

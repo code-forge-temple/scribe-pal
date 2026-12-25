@@ -6,7 +6,7 @@
  ************************************************************************/
 
 import {expect, test} from "@playwright/test";
-import {byClass, byTag, DomNode} from "./support/shadowDom";
+import {attr, byClass, byTag, DomNode, findAll} from "./support/shadowDom";
 import {openScribePal} from "./support/suite";
 
 const WEEK = {title: "Temperature", labels: ["Mon", "Tue", "Wed"], datasets: [{label: "London", data: [8, 9.5, 11]}, {label: "Tokyo", data: [12, 13, 12.5]}]};
@@ -34,9 +34,9 @@ const pixelsOf = async (color: Color) => suite.app.call<number>(await canvas(), 
     return count;
 }`, color);
 
-const place = (node: DomNode) => suite.app.call<{top: number; bottom: number; width: number}>(node, `function () {
-    const {top, bottom, width} = this.getBoundingClientRect();
-    return {top, bottom, width};
+const place = (node: DomNode) => suite.app.call<{top: number; bottom: number; width: number; height: number}>(node, `function () {
+    const {top, bottom, width, height} = this.getBoundingClientRect();
+    return {top, bottom, width, height};
 }`);
 
 test("the model knows it can draw, in a command's reply too, and a block it writes becomes a chart", async () => {
@@ -81,6 +81,34 @@ test("a chart widens with the chat box", async () => {
     await expect.poll(async () => (await place(await canvas())).width).toBeGreaterThan(width + 200);
 });
 
+test("a chart opens large in a dialog, with the same line hidden, and gives way to another dialog", async () => {
+    const dialog = async () => (await suite.app.nodes(byClass("chart-modal"))).length;
+    const small = await place(await canvas());
+
+    await suite.app.clickText(byTag("button"), "Tokyo");
+    await suite.app.click(await suite.app.node(byClass("chart-enlarge")));
+    await expect.poll(dialog).toBe(1);
+
+    const large = await suite.app.node(byClass("chart-modal"));
+    const [area] = findAll(large, byTag("canvas"));
+
+    await expect.poll(async () => (await place(area)).width).toBeGreaterThan(small.width + 200);
+    expect.soft((await place(area)).height, "60% of the window's height").toBe(600);
+    expect.soft((await place(large)).bottom, "inside the window").toBeLessThanOrEqual(1000);
+    expect.soft(findAll(large, (node) => attr(node, "aria-pressed") === "false")).toHaveLength(1);
+    expect.soft(findAll(large, byClass("chart-enlarge"))).toHaveLength(0);
+
+    await suite.app.clickButton("Close");
+    await expect.poll(dialog).toBe(0);
+
+    await suite.app.click(await suite.app.node(byClass("chart-enlarge")));
+    await expect.poll(dialog).toBe(1);
+    await suite.app.click(await suite.app.node(byClass("settings-model")));
+    await expect.poll(dialog, "one dialog at a time").toBe(0);
+    await suite.app.clickButton("Cancel");
+    await suite.app.clickText(byTag("button"), "Tokyo");
+});
+
 test("a command's result draws its chart under the reply, and the model is told so instead of how to draw", async () => {
     const before = (await suite.app.nodes(byTag("canvas"))).length;
     const card = {card: "chart", data: {title: "TSLA", labels: ["Mon", "Tue"], datasets: [{label: "Close", data: [230.5, 228.1]}]}};
@@ -98,8 +126,26 @@ test("a command's result draws its chart under the reply, and the model is told 
     expect.soft(messages.at(-1)?.content).toContain(`\`\`\`json\n${JSON.stringify(card)}`);
     expect.soft(JSON.stringify(await suite.app.log()), "the note stays out of the chat").not.toContain("already sees these numbers");
 
-    await suite.app.page.reload();
+    await suite.app.reload();
     await expect.poll(async () => (await suite.app.nodes(byTag("canvas"))).length, "after a reload too").toBe(before + 1);
+});
+
+test("another chart opened while one is open large starts with all its lines", async () => {
+    const shown = async () => {
+        const [dialog] = await suite.app.nodes(byClass("chart-modal"));
+
+        return [await suite.app.textOf(findAll(dialog, byClass("chart-title"))[0]), findAll(dialog, (node) => attr(node, "aria-pressed") === "false").length];
+    };
+    const [first, second] = await suite.app.nodes(byClass("chart-enlarge"));
+
+    await suite.app.clickText(byTag("button"), "London");
+    await suite.app.click(first);
+    await expect.poll(shown).toEqual(["Temperature", 1]);
+
+    // By a script: the dialog can cover the other chart's button.
+    await suite.app.call(second, "function () { this.click(); }");
+    await expect.poll(shown).toEqual(["TSLA", 0]);
+    await suite.app.clickButton("Close");
 });
 
 test("a block that is no chart shows as code, under a note that isn't covered by it", async () => {

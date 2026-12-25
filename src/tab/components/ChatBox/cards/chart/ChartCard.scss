@@ -1,8 +1,35 @@
+@use "../../../../styles/variables.scss" as vars;
+
 .chart-card {
     display: block;
+    position: relative;
     padding: 10px;
     border: 1px solid #cecece;
     border-radius: 6px;
+
+    .chart-enlarge {
+        position: absolute;
+        top: 8px;
+        right: 8px;
+        cursor: pointer;
+        color: #888;
+
+        &:hover {
+            color: vars.$default-hover-color;
+        }
+
+        svg {
+            display: block;
+            width: 18px;
+            height: 18px;
+        }
+    }
+
+    // Room for the button.
+    .chart-title,
+    .chart-lines {
+        margin-right: 24px;
+    }
 
     .chart-title {
         display: block;
