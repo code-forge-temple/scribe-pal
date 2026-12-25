@@ -34,6 +34,7 @@ import {copyMessage, deleteMessage, MessageContext, resendMessage, runSuggestion
 import {OpenChartContext} from "./cards/chart/openChart";
 import {ChatBoxDialogs} from "./components/ChatBoxDialogs";
 import {ChatBoxTools} from "./components/ChatBoxTools";
+import {ResizeEdges} from "./components/ResizeEdges";
 
 type ChatBoxProps = ChatBoxIds & {
     onRemove: () => void;
@@ -44,7 +45,7 @@ type ChatBoxProps = ChatBoxIds & {
 const keepFromPage = (event: React.SyntheticEvent) => event.stopPropagation();
 
 export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffset}: ChatBoxProps) => {
-    const {boxRef, style, isMinimized, isExpanded, openBox, toggleMinimized, toggleExpanded} = useChatBoxFrame({tabId, chatBoxId}, coordsOffset);
+    const {boxRef, style, isMinimized, openBox, toggleMinimized, saveResized} = useChatBoxFrame({tabId, chatBoxId}, coordsOffset);
     const [message, setMessage] = usePersistentState<string>("chatBoxMessage", "", {tabId, chatBoxId});
     const {chatLog, setChatLog, editChatLog, isLoaded: isChatLogLoaded} = useChatLog({tabId, chatBoxId});
     const [selectedModel, setSelectedModel, isSelectedModelLoaded] = usePersistentState<string>("chatBoxSelectedModel", "", {tabId, chatBoxId});
@@ -136,10 +137,8 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
                 onError={(error: string) => setChatLog({text: error, sender: EXTENSION_NAME})}
                 onModelDelete={deleteModel}
                 isMinimized={isMinimized}
-                isExpanded={isExpanded}
                 onModelSelect={handleModelSelect}
                 onModelsRefresh={fetchModels}
-                onExpand={toggleExpanded}
                 onMinimize={toggleMinimized}
                 onClose={handleClose}
                 openDialog={openDialog}
@@ -203,6 +202,7 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
                         modelName={selectedModel}
                         usedTokens={contextUsage.model === selectedModel ? contextUsage.promptTokens + contextUsage.replyTokens : 0}
                     />
+                    <ResizeEdges boxRef={boxRef} onResized={saveResized} />
                 </>
             )}
         </div>

@@ -71,7 +71,7 @@ export const ChatLog = withShadowStyles(({
     onSkipSuggestion,
     onViewAttachment
 }:ChatLogProps) => {
-    const {updateScroll, scrollToEnd, userInterruptAutoScroll, wheelInterruptAutoScroll} = useAutoScroll();
+    const {updateScroll, scrollToEnd, keepEndInView, userInterruptAutoScroll, wheelInterruptAutoScroll} = useAutoScroll();
     const chatLogRef = useRef<HTMLDivElement>(null);
     const nextUser = useMemo(() => nextUserMessages(messages), [messages]);
     const sentFiles = useMemo(() => latestSentFiles(messages), [messages]);
@@ -98,15 +98,18 @@ export const ChatLog = withShadowStyles(({
 
         if (!currentDiv) return;
 
+        const letGoOfEnd = keepEndInView(currentDiv);
+
         currentDiv.addEventListener("scroll", userInterruptAutoScroll);
         currentDiv.addEventListener("wheel", wheelInterruptAutoScroll, {passive: true});
 
         return () => {
+            letGoOfEnd();
             currentDiv.removeEventListener("scroll", userInterruptAutoScroll);
             currentDiv.removeEventListener("wheel", wheelInterruptAutoScroll);
         };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [userInterruptAutoScroll, wheelInterruptAutoScroll, chatLogRef.current]);
+    }, [keepEndInView, userInterruptAutoScroll, wheelInterruptAutoScroll, chatLogRef.current]);
 
     if (isMinimized || !messages.length) {
         return null;

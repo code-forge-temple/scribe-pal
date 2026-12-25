@@ -10,10 +10,19 @@
     display: flex;
     flex-direction: row;
     justify-content: space-between;
+    gap: 10px;
+    // In a chat box higher than its content (the user chose its height, and there is no conversation yet), the rest is at the bottom.
+    margin-bottom: auto;
+
+    > :not(.model-selection) {
+        flex-shrink: 0;
+    }
 
     .model-selection {
         display: flex;
         align-items: center;
+        min-width: 0;
+        max-width: 60%;
 
         select {
             background: #036cbf;
@@ -21,14 +30,10 @@
             cursor: pointer;
             padding: 0 5px 0 5px;
             width: auto;
-            max-width: 200px;
+            min-width: 0;
             overflow: hidden;
             text-overflow: ellipsis;
             white-space: nowrap;
-
-            &.expanded {
-                max-width: 300px;
-            }
 
             option {
                 color: black;

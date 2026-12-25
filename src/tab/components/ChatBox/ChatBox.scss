@@ -5,7 +5,13 @@
 
 .chat-box {
     @include mixins.modal-window;
-    width: vars.$default-chatbox-width;
+    // The Tools' buttons fit on one line from here.
+    width: max(460px, var(--chat-box-chosen-width, #{vars.$default-chatbox-width}));
+    min-width: 0;
+    max-width: 100%;
+    // Lower than 400px, a chosen height is only where an empty chat box starts: a conversation needs that much.
+    min-height: min(var(--chat-box-chosen-height, 0px), 100%);
+    max-height: min(max(var(--chat-box-chosen-height, 100vh), 400px), 100%);
     // Where the user put it, or as near as fits: a box that shrinks again goes back there.
     left: max(0px, min(var(--chat-box-left), 100% - var(--chat-box-width, 0px)));
     top: max(0px, min(var(--chat-box-top), 100% - var(--chat-box-height, 0px)));

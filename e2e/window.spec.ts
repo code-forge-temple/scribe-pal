@@ -57,15 +57,6 @@ test("a chat box that grows past the window's bottom shows higher, and its saved
     expect.soft(await savedPlace()).toEqual(PLACE);
 });
 
-test("one that widens past the window's right side shows further left, and goes back", async () => {
-    const {right} = await edges();
-
-    await clickHeader("⇒");
-    await expect.poll(async () => (await edges()).right).toBe(WIDTH);
-    await clickHeader("⇐");
-    await expect.poll(async () => (await edges()).right).toBe(right);
-});
-
 test("one kept minimized at the bottom opens inside the window and goes back there", async () => {
     await clickHeader("−");
 

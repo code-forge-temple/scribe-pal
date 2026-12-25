@@ -1,0 +1,68 @@
+// Partly outside the chat box, which is easier to hit; inside, they stay within its padding.
+$outside: 4px;
+$thickness: 12px;
+$corner: 16px;
+
+.resize-edge {
+    position: absolute;
+    touch-action: none;
+    user-select: none;
+
+    &.left,
+    &.right {
+        top: 0;
+        bottom: 0;
+        width: $thickness;
+        cursor: ew-resize;
+    }
+
+    &.top,
+    &.bottom {
+        left: 0;
+        right: 0;
+        height: $thickness;
+        cursor: ns-resize;
+    }
+
+    &.top-left,
+    &.top-right,
+    &.bottom-left,
+    &.bottom-right {
+        width: $corner;
+        height: $corner;
+    }
+
+    &.top-left,
+    &.bottom-right {
+        cursor: nwse-resize;
+    }
+
+    &.top-right,
+    &.bottom-left {
+        cursor: nesw-resize;
+    }
+
+    &.left,
+    &.top-left,
+    &.bottom-left {
+        left: -$outside;
+    }
+
+    &.right,
+    &.top-right,
+    &.bottom-right {
+        right: -$outside;
+    }
+
+    &.top,
+    &.top-left,
+    &.top-right {
+        top: -$outside;
+    }
+
+    &.bottom,
+    &.bottom-left,
+    &.bottom-right {
+        bottom: -$outside;
+    }
+}

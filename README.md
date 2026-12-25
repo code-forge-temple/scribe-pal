@@ -52,7 +52,7 @@ It is compatible with all Chromium and Gecko-based browsers: Chrome, Vivaldi, Op
 - **AI-powered assistance:** Communicates with an AI service (using [ollama](https://www.npmjs.com/package/ollama)) to generate responses.
 - **It is PRIVATE:** Because it communicates with a local (within your LAN) Ollama service and LLMs, all your information stays private.
 - **Theming:** Supports light and dark themes.
-- **Chat Interface:** A draggable chat box for sending and receiving messages.
+- **Chat Interface:** A chat box for sending and receiving messages, which you can drag by its header and resize by its edges and corners.
 - **Model Management:** Select, refresh, download, and delete models.
 - **Per-Model Settings:** Fine-tune each model individually via the ⚙️ icon next to the model selector — enable **Thinking** for reasoning-capable models, override the sampling **Temperature** (0–2), and set the **Context size** (`num_ctx`), bounded by the maximum the model itself reports. Settings are saved per model and shared across every tab and chat box.
 - **Reasoning Visibility:** When a model streams its reasoning, it's shown live in a collapsible "Thought process" panel above the answer. That includes models whose reasoning Ollama passes through as plain text between their own markers, such as MedGemma 1.5 (`<unused94>`…`<unused95>`) and `<think>`…`</think>`.
@@ -265,7 +265,7 @@ To install the the compiled extension, for:
 
 3. **Launch the Chat Interface:**
    - Click “Show ScribePal chat” in the popup or press Ctrl+Shift+Y.
-   - A responsive, draggable chat box will open on the active webpage.
+   - A chat box will open on the active webpage. Drag it by its header, and resize it by its edges and corners; a double-click on one goes back to the usual size.
    - Use the chat interface to send messages to the Ollama AI service, review conversation history, and manage models.
    - Additional features include capturing selected HTML content (that can be referenced in the discussion with `@captured-text` tag), capturing an image of an area on the page (that can be referenced in the discussion with `@captured-image` tag) for VISION LLMs (a new capture opens in its dialog, and **Save** keeps it), and customizing prompts (to instruct the loaded model on how to answer).
    - You can also attach files of any type to the chat: use the **Attach** button, drop them on the chat box (a minimized one opens), or paste them into the message field, a screenshot too. If what you copied also holds text, as from Word or Excel, the text is pasted instead. Each one shows as a tag under **References**: click it to view the file, or its × to remove it (the × of `@attached-files` removes them all). Attached files can be referenced in the discussion using the `@attached-files` tag. The model gets a text file's text, and an image as an image if it is a VISION LLM: any other model gets only an image's name, in earlier messages too, and a note under **References** says so. Other files, such as a PDF, reach the model only by name. A command gets every file whole. The message shows a tag for each file: click one to view it. The viewer shows Markdown formatted, a CSV or TSV file as a table (its first 500 rows) and code in colour; files over 100 KB show as plain text. A file stays stored as long as a message in the chat or the attachments list uses it.

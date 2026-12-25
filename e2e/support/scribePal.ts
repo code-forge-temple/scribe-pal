@@ -22,6 +22,7 @@ export interface ChatBoxState {
     capturedText?: string;
     capturedImage?: string;
     chatBoxPosition?: {left: string; top: string};
+    chatBoxSize?: {width?: number; height?: number};
 }
 
 export interface LaunchOptions {

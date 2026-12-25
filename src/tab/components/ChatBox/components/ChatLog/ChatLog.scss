@@ -5,6 +5,7 @@
 .chat-log {
     background: white;
     overflow-y: auto;
+    flex: 1 1 auto;
 
     .chat-message {
         display: flex;

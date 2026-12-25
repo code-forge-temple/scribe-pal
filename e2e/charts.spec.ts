@@ -6,7 +6,7 @@
  ************************************************************************/
 
 import {expect, test} from "@playwright/test";
-import {attr, byClass, byTag, DomNode, findAll} from "./support/shadowDom";
+import {and, attr, byClass, byTag, DomNode, findAll} from "./support/shadowDom";
 import {openScribePal} from "./support/suite";
 
 const WEEK = {title: "Temperature", labels: ["Mon", "Tue", "Wed"], datasets: [{label: "London", data: [8, 9.5, 11]}, {label: "Tokyo", data: [12, 13, 12.5]}]};
@@ -77,7 +77,12 @@ test("pointing at a chart shows its values, and a line's name hides it", async (
 test("a chart widens with the chat box", async () => {
     const {width} = await place(await canvas());
 
-    await suite.app.clickText(byClass("header-button"), "⇒");
+    const [x, y] = await suite.app.centre(await suite.app.node(and(byClass("resize-edge"), byClass("left"))));
+
+    await suite.app.page.mouse.move(x, y);
+    await suite.app.page.mouse.down();
+    await suite.app.page.mouse.move(x - 268, y, {steps: 5});
+    await suite.app.page.mouse.up();
     await expect.poll(async () => (await place(await canvas())).width).toBeGreaterThan(width + 200);
 });
 

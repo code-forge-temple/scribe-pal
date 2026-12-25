@@ -88,6 +88,36 @@ describe("the chat's scrolling while a reply is written", () => {
         expect(log.scrollTop).toBe(980);
     });
 
+    it("keeps the end in view in a chat that gets smaller, unless the user scrolled up", () => {
+        const {log, hook, write, scrollTo} = startReply();
+        let resize: (inlineSize: number, blockSize: number) => void = () => {};
+
+        vi.stubGlobal("ResizeObserver", class {
+            observe = vi.fn();
+
+            constructor (onResize: (entries: unknown[]) => void) {
+                resize = (inlineSize, blockSize) => onResize([{borderBoxSize: [{inlineSize, blockSize}]}]);
+            }
+        });
+        hook.current.keepEndInView(log);
+        write();
+        resize(500, 100);
+
+        log.scrollTop = 800;
+        resize(500, 150);
+        expect(log.scrollTop, "larger").toBe(800);
+        resize(500, 120);
+        expect(log.scrollTop, "lower").toBe(920);
+        log.scrollTop = 800;
+        resize(460, 120);
+        expect(log.scrollTop, "narrower").toBe(920);
+
+        scrollTo(500);
+        resize(460, 100);
+        expect(log.scrollTop).toBe(500);
+        vi.unstubAllGlobals();
+    });
+
     it("stops at the turn of the wheel up, before the chat has moved", () => {
         const {log, write} = startReply();
 

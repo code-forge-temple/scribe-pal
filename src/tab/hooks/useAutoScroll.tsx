@@ -34,6 +34,22 @@ export function useAutoScroll () {
         performScroll(chatDiv);
     }, []);
 
+    /** While the chat gets smaller; returns what stops it. When it gets larger, the user may have opened a fold in it, which would move away. */
+    const keepEndInView = useCallback((chatDiv: Element) => {
+        let last = {inlineSize: 0, blockSize: 0};
+        const sizes = new ResizeObserver(([{borderBoxSize: [size]}]) => {
+            const isSmaller = size.inlineSize < last.inlineSize || size.blockSize < last.blockSize;
+
+            last = size;
+
+            if (isSmaller && isFollowingRef.current) performScroll(chatDiv);
+        });
+
+        sizes.observe(chatDiv);
+
+        return () => sizes.disconnect();
+    }, []);
+
     const stopFollowing = () => {
         isFollowingRef.current = false;
         pendingRef.current = null;
@@ -90,5 +106,5 @@ export function useAutoScroll () {
         }
     }, []);
 
-    return {updateScroll, scrollToEnd, userInterruptAutoScroll, wheelInterruptAutoScroll};
+    return {updateScroll, scrollToEnd, keepEndInView, userInterruptAutoScroll, wheelInterruptAutoScroll};
 }

@@ -3,8 +3,8 @@
     flex-wrap: wrap;
     gap: 0.5em;
     align-items: center;
-    // Three rows and enough of a fourth to show that there is more; fewer in a low window, to leave the conversation room.
-    max-height: min(125px, 18vh);
+    // Three rows and enough of a fourth to show that there is more; fewer in a low window or chat box, to leave the conversation room.
+    max-height: min(125px, 18vh, 0.18 * var(--chat-box-chosen-height, 100vh));
     overflow-y: auto;
 }
 

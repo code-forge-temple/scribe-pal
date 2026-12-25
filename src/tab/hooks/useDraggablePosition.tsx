@@ -7,6 +7,7 @@
 
 import {useRef} from 'react';
 import {usePersistentState} from "./usePersistentState";
+import {windowSize} from "../utils/windowSize";
 
 type DraggableOptions = {
     tabId: number;
@@ -28,7 +29,10 @@ type DragState = {
 }
 
 // Less is a click whose mouse slipped, which mustn't take the box from its place.
-const DRAG_DISTANCE = 4;
+export const DRAG_DISTANCE_PX = 4;
+
+/** This near the window's edge, the box sticks to it. */
+export const SNAP_DISTANCE_PX = 20;
 
 // Versions up to 1.10.0 could save "NaNpx".
 const usable = (saved: string, opening: string) => (saved.includes("NaN") ? opening : saved);
@@ -38,12 +42,12 @@ type HandleDrag = (boxRef: React.RefObject<HTMLDivElement | null>, SNAP_DISTANCE
 export function useDraggablePosition (
     {tabId, chatBoxId}: DraggableOptions,
     initialPosition: Position = {left: "100px", top: "100px"}
-): [Position, HandleDrag] {
+): [Position, HandleDrag, React.Dispatch<React.SetStateAction<Position>>] {
     const [saved, setPosition] = usePersistentState<Position>("chatBoxPosition", initialPosition, {tabId, chatBoxId});
     const posRef = useRef<DragState>({offsetX: 0, offsetY: 0, startX: 0, startY: 0, isDown: false, isDragging: false});
     const position = {left: usable(saved.left, initialPosition.left), top: usable(saved.top, initialPosition.top)};
 
-    const handleDrag = (boxRef: React.RefObject<HTMLDivElement | null>, SNAP_DISTANCE: number = 20) => {
+    const handleDrag = (boxRef: React.RefObject<HTMLDivElement | null>, SNAP_DISTANCE: number = SNAP_DISTANCE_PX) => {
         const box = boxRef.current;
 
         if (!box) return () => { };
@@ -70,14 +74,14 @@ export function useDraggablePosition (
 
             if (!drag.isDown) return;
 
-            drag.isDragging ||= Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) >= DRAG_DISTANCE;
+            drag.isDragging ||= Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) >= DRAG_DISTANCE_PX;
 
             if (!drag.isDragging) return;
 
             let newLeft = e.clientX + drag.offsetX;
             let newTop = e.clientY + drag.offsetY;
 
-            const {clientWidth: viewportWidth, clientHeight: viewportHeight} = document.documentElement;
+            const {width: viewportWidth, height: viewportHeight} = windowSize();
             const {offsetWidth: boxWidth, offsetHeight: boxHeight} = box;
 
             // Apply bounds and snapping
@@ -123,5 +127,5 @@ export function useDraggablePosition (
         };
     };
 
-    return [position, handleDrag];
+    return [position, handleDrag, setPosition];
 }

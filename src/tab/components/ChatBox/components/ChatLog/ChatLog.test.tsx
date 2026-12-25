@@ -12,6 +12,12 @@ import {render, screen} from "@testing-library/react";
 import {ChatMessage} from "../../../../utils/types";
 import {ChatLog} from "./ChatLog";
 
+// jsdom has none.
+vi.stubGlobal("ResizeObserver", class {
+    observe = vi.fn();
+    disconnect = vi.fn();
+});
+
 const NO_ANSWER = "The model gave no answer.";
 const ONLY_THINKING = "The reply ended while the model was still thinking.";
 

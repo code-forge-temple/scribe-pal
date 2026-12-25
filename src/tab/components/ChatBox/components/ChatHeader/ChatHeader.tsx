@@ -24,9 +24,7 @@ type ChatHeaderProps = {
     selectedModel: string;
     models: LlmModel[];
     isMinimized: boolean;
-    isExpanded: boolean;
     onModelSelect: (model: string) => void;
-    onExpand: () => void;
     onMinimize: () => void;
     onNewModel: (modelName: string) => void;
     onError: (error: string) => void;
@@ -46,9 +44,7 @@ export const ChatHeader = withShadowStyles(({
     selectedModel,
     models,
     isMinimized,
-    isExpanded,
     onModelSelect,
-    onExpand,
     onMinimize,
     onNewModel,
     onError,
@@ -137,7 +133,7 @@ export const ChatHeader = withShadowStyles(({
                             <SettingsSvg className='settings-model' onClick={() => onOpenDialog("modelSettings")} />
                         </Tooltip>
                     ) : null}
-                    <select className={`prevent-select${isExpanded ? " expanded" : ""}`}
+                    <select className="prevent-select"
                         name="model"
                         aria-label="Select model"
                         value={selectedModel}
@@ -173,13 +169,6 @@ export const ChatHeader = withShadowStyles(({
                     </select>
                 </div>
                 <div className="header-buttons prevent-select">
-                    <button
-                        className="header-button"
-                        onClick={onExpand}
-                        onMouseDown={(e) => e.stopPropagation()}
-                    >
-                        {isExpanded ? '⇐' : '⇒'}
-                    </button>
                     <button
                         className="header-button"
                         onClick={onMinimize}
