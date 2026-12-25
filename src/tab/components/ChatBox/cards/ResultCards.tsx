@@ -11,6 +11,8 @@ import {CommandResults} from "../../../utils/types";
 import {CardNote} from "./CardFrame";
 import {ChartCard} from "./chart/ChartCard";
 import {readChart} from "./chart/chartData";
+import {EarthquakeCard} from "./earthquake/EarthquakeCard";
+import {readEarthquakes} from "./earthquake/earthquakeData";
 import {StructureCard} from "./structure/StructureCard";
 
 const Unreadable = ({what}: {what: string}) => <CardNote>The result&apos;s {what} can&apos;t be drawn: its data isn&apos;t in a form ScribePal reads.</CardNote>;
@@ -27,8 +29,14 @@ const StructureResult = ({data}: {data: unknown}) => {
     return structure ? <StructureCard key={structureReference(structure)} structure={structure} /> : <Unreadable what="3D structure" />;
 };
 
+const EarthquakeResult = ({data}: {data: unknown}) => {
+    const earthquakes = useMemo(() => readEarthquakes(data), [data]);
+
+    return earthquakes ? <EarthquakeCard data={earthquakes} /> : <Unreadable what="earthquake map" />;
+};
+
 // By the names in cardsOf.ts.
-const RESULTS: Record<string, ComponentType<{data: unknown}>> = {chart: ChartResult, structure: StructureResult};
+const RESULTS: Record<string, ComponentType<{data: unknown}>> = {chart: ChartResult, structure: StructureResult, earthquake: EarthquakeResult};
 
 /** The cards of a command's result, under its reply. */
 export const ResultCards = React.memo(({results}: {results?: CommandResults}) => (

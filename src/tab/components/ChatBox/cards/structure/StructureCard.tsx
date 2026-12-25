@@ -8,7 +8,7 @@
 import React, {RefObject, useContext, useRef} from "react";
 import {withShadowStyles} from "../../../../utils/withShadowStyles";
 import {STRUCTURE_SOURCES, StructureData, StructureFile, structureReference} from "../../../../utils/structureData";
-import {CardFrame, CardNote} from "../CardFrame";
+import {CardFoot, CardFrame, CardHeading, CardLegend, CardNote} from "../CardFrame";
 import {OpenLargeContext} from "../openLarge";
 import styles from "./StructureCard.scss?inline";
 import {CONFIDENCE_BANDS} from "./structureStyle";
@@ -39,35 +39,18 @@ const Heading = ({structure, file}: {structure: StructureData; file?: StructureF
     // Its source's name first: a wrong id shows at once.
     const title = file?.title ?? structure.name ?? reference;
 
-    return (
-        <>
-            <span className="card-title">{title}</span>
-            <span className="structure-about">{[file?.organism, title === reference ? undefined : reference].filter(Boolean).join(" · ")}</span>
-        </>
-    );
+    return <CardHeading title={title} about={[file?.organism, title === reference ? undefined : reference].filter(Boolean).join(" · ")} />;
 };
 
 const WithoutFile = ({structure, load}: {structure: StructureData; load: NoFile}) => (load.state === "loading"
-    ? <span className="structure-stage waiting"><CardNote role="status">Downloading the structure…</CardNote></span>
+    ? <span className="card-stage structure-stage waiting"><CardNote role="status">Downloading the structure…</CardNote></span>
     : <CardNote>{failureText(structure, load)}</CardNote>
 );
 
-const Confidence = () => (
-    <span className="structure-confidence">
-        AlphaFold&apos;s confidence:
-        {CONFIDENCE_BANDS.map(({name, color}) => <span key={name}><span className="structure-color" style={{background: color}} />{name}</span>)}
-    </span>
-);
-
-const Credits = ({source, id}: StructureData) => {
+const creditsOf = ({source, id}: StructureData) => {
     const {label, page, licence} = STRUCTURE_SOURCES[source];
 
-    return (
-        <span>
-            From <a href={page(id)} target="_blank" rel="noopener noreferrer">{label}</a>
-            {licence && <>, <a href={licence.url} target="_blank" rel="noopener noreferrer">{licence.name}</a></>}
-        </span>
-    );
+    return [{name: label, url: page(id)}, ...(licence ? [licence] : [])];
 };
 
 type StageProps = {
@@ -82,7 +65,7 @@ const Stage = ({viewRef, structure, file, startAngle}: StageProps) => {
     const {picture, error} = useStructureView({containerRef, viewRef, structure, file, startAngle});
 
     return (
-        <span className="structure-stage">
+        <span className="card-stage structure-stage">
             <span
                 ref={containerRef}
                 className="structure-view"
@@ -126,11 +109,8 @@ export const StructureCard = withShadowStyles(({structure, large}: StructureCard
             {load.state === "loaded"
                 ? <Stage viewRef={viewRef} structure={structure} file={load.file} startAngle={large?.startAngle} />
                 : <WithoutFile structure={structure} load={load} />}
-            {hasLegend && <Confidence />}
-            <span className="structure-foot">
-                <span>{file && "Drag to turn, wheel to zoom"}</span>
-                <Credits {...structure} />
-            </span>
+            {hasLegend && <CardLegend label="AlphaFold's confidence:" colors={CONFIDENCE_BANDS} />}
+            <CardFoot hint={file && "Drag to turn, wheel to zoom"} credits={creditsOf(structure)} />
         </CardFrame>
     );
 }, styles);

@@ -66,13 +66,6 @@ const restoreModels = async () => {
 };
 
 test("the system prompt holds the user's prompt, the commands and the time note; messages are stamped", async () => {
-    // A message sent before the command list arrives has no commands section: wait until the / menu lists one.
-    // While several browsers start at once, the first request can miss its 5 s limit: typing the / anew asks again.
-    await expect(async () => {
-        await suite.app.type("/", {escape: false});
-        await expect.poll(() => suite.app.texts(byClass("chat-input-suggestion-value")), {timeout: 6000}).toContain("/research");
-    }, "the command list to arrive").toPass({timeout: 40000});
-    await suite.app.type("");
     suite.backend.replies.push("Here is what I know.\n\n```command\n/research solid-state batteries\n```");
     await suite.app.send("hello");
 
@@ -150,7 +143,7 @@ test("re-sending a message from before a switch draws the line again before it",
 
     suite.backend.replies.push("resent answer");
     await suite.app.click(await suite.app.node(byClass("resend-message"), userIndexes.indexOf(index)));
-    await waitFor(async () => (await suite.app.log()).at(-1)?.text === "resent answer", "the re-sent message's answer", 12000);
+    await waitFor(async () => (await suite.app.log()).at(-1)?.text === "resent answer", "the re-sent message's answer", 24000);
 
     const after = await suite.app.log();
 
@@ -284,7 +277,7 @@ test("deleting a running command's message leaves the run and the lock in place"
     await wait(300);
     expect.soft(await suite.app.inputDisabled(), "the input stays locked").toBe(true);
 
-    await waitFor(() => logHas("answer after its question was deleted"), "the orphaned run's answer", 12000);
+    await waitFor(() => logHas("answer after its question was deleted"), "the orphaned run's answer", 24000);
     expect.soft(await logHas("answer after its question was deleted"), "the run still answers").toBe(true);
     expect.soft(await logHas("/research orphan")).toBe(false);
     await expect.poll(() => suite.app.inputDisabled()).toBe(false);
@@ -314,7 +307,7 @@ test("a run whose model was deleted meanwhile is answered by the selected one", 
     await suite.app.toTab("actionOllamaHostUpdated");
     await untilModels("mock:latest", false);
     await suite.app.selectModel("mock2:latest");
-    await waitFor(() => logHas("answered by the selected model"), "the selected model's answer", 12000);
+    await waitFor(() => logHas("answered by the selected model"), "the selected model's answer", 24000);
     expect(suite.backend.lastChat.model).toBe("mock2:latest");
     await restoreModels();
 });

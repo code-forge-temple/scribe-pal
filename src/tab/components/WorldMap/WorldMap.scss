@@ -1,0 +1,19 @@
+.world-map {
+    display: block;
+    width: 100%;
+    // The sea, in the 3D structures' background, which suits both themes.
+    background: #282c34;
+}
+
+.world-map-land {
+    fill: #454d5b;
+    stroke: #5b6475;
+    stroke-width: 0.6;
+}
+
+.world-map-borders {
+    fill: none;
+    stroke: #6d778a;
+    stroke-width: 0.6;
+    stroke-linejoin: round;
+}

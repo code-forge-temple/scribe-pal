@@ -36,6 +36,60 @@
         margin: 0 24px 4px 0;
         font-weight: bold;
     }
+
+    .card-about,
+    .card-foot {
+        display: block;
+        color: #888;
+        font-size: 12px;
+    }
+
+    // A picture: dark in both themes, as the code blocks are.
+    .card-stage {
+        display: block;
+        position: relative;
+        margin: 6px 0;
+        overflow: hidden;
+        border-radius: 4px;
+        background: #282c34;
+    }
+
+    .card-legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 2px 10px;
+        margin-bottom: 4px;
+        font-size: 12px;
+
+        > span {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+    }
+
+    .card-color {
+        display: block;
+        width: 10px;
+        height: 10px;
+        border-radius: 2px;
+    }
+
+    .card-foot {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 0 10px;
+    }
+
+    a {
+        color: #0066cc;
+        cursor: pointer;
+
+        &:hover {
+            text-decoration: underline;
+        }
+    }
 }
 
 .card-note {
@@ -47,4 +101,8 @@
 
 .dark-theme .card-frame {
     border-color: rgba(255, 255, 255, 0.15);
+
+    a {
+        color: #6cb2ff;
+    }
 }

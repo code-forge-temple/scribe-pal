@@ -7,6 +7,7 @@
 
 import {describe, expect, it} from "vitest";
 import {cardsOf, readableResult, withDrawnNotes} from "./cardsOf";
+import {WORLD} from "./earthquake/earthquakes.testData";
 
 const CHART = {card: "chart", data: {labels: ["Mon", "Tue"], data: [1, 2]}};
 
@@ -49,6 +50,14 @@ describe("the cards of a command's result", () => {
         expect(withDrawnNotes(`A hormone.\n\n${words}`, [insulin])).toMatch(/^A hormone\.\n\nThe user already sees the 3D structure[^\n]+\n\n3D structure: Insulin/);
         expect(readableResult(unknown)).toBe(unknown);
         expect(withDrawnNotes("A hormone.", [unknown])).toBeUndefined();
+    });
+
+    it("read as words, not as their data, when they're earthquakes", () => {
+        const earthquakes = {card: "earthquake", data: WORLD};
+        const summary = readableResult(earthquakes) as string;
+
+        expect(summary).toMatch(/^3 earthquakes of M4\.5\+ worldwide/);
+        expect(withDrawnNotes(summary, [earthquakes])).toMatch(/^The user already sees these earthquakes on a map[^\n]+\n\n3 earthquakes/);
     });
 
     it("are named to the model right before the first one, once a kind, when they can be drawn", () => {

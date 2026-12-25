@@ -7,8 +7,11 @@
 
 import {jsonBlock} from "../../../utils/agenticSignal";
 import {ResultCard} from "../../../utils/types";
+import {isRecord} from "../../../utils/readers";
 import {readStructure, structureReference} from "../../../utils/structureData";
 import {readChart} from "./chart/chartData";
+import {readEarthquakes} from "./earthquake/earthquakeData";
+import {earthquakeSummary} from "./earthquake/earthquakeText";
 
 type CardKind = {
     canDraw: (data: unknown) => boolean;
@@ -35,9 +38,17 @@ const KINDS: Record<string, CardKind> = {
         drawnNote: "The user already sees the 3D structure named here, drawn right under your reply. Answer from the rest of the result:"
             + " don't describe the picture, and don't offer to show one.",
     },
-};
+    earthquake: {
+        canDraw: (data) => readEarthquakes(data) !== undefined,
+        inWords: (data) => {
+            const earthquakes = readEarthquakes(data);
 
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
+            return earthquakes && earthquakeSummary(earthquakes);
+        },
+        drawnNote: "The user already sees these earthquakes on a map, right under your reply, with the strongest listed with their times and links."
+            + " So answer in two or three sentences, without a list or a table of them, and don't offer a map.",
+    },
+};
 
 const cardKind = ({card}: ResultCard) => KINDS[card.toLowerCase()];
 

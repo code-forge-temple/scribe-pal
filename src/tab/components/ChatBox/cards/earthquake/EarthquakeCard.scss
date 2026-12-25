@@ -1,0 +1,106 @@
+.earthquake-card {
+    &.large .quake-stage {
+        .world-map {
+            max-height: 60vh;
+        }
+
+        &.of-place,
+        &.of-place .world-map {
+            height: 60vh;
+        }
+    }
+
+    .quake-mark {
+        fill-opacity: 0.8;
+        stroke: #282c34;
+        stroke-width: 0.8;
+    }
+
+    .quake-place {
+        pointer-events: none;
+
+        circle {
+            fill: white;
+            stroke: rgba(255, 255, 255, 0.3);
+            stroke-width: 5;
+        }
+
+        text {
+            fill: white;
+            font: 600 12px system-ui, sans-serif;
+            // Read on land, borders and quakes alike.
+            paint-order: stroke;
+            stroke: #282c34;
+            stroke-width: 3;
+        }
+    }
+
+    .quake-area {
+        fill: rgba(255, 255, 255, 0.05);
+        stroke: rgba(255, 255, 255, 0.6);
+        stroke-dasharray: 5 5;
+    }
+
+    .quake-list {
+        display: grid;
+        // Side by side where there is room.
+        grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+        gap: 6px 20px;
+        margin: 6px 0;
+    }
+
+    .quake-row {
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+        font-size: 14px;
+    }
+
+    .quake-magnitude {
+        display: block;
+        flex: none;
+        width: 34px;
+        padding: 1px 0;
+        border-radius: 4px;
+        color: #282c34;
+        font-weight: bold;
+        text-align: center;
+    }
+
+    .quake-details {
+        display: block;
+        color: #888;
+        font-size: 12px;
+    }
+
+    .quake-chip {
+        margin-left: 8px;
+        padding: 1px 7px;
+        border-radius: 10px;
+        background: #6d778a;
+        color: white;
+        font-size: 11px;
+        white-space: nowrap;
+
+        a {
+            color: white;
+        }
+
+        &.green {
+            background: #2e7d32;
+        }
+
+        &.yellow {
+            background: #fdd835;
+            color: #282c34;
+        }
+
+        &.orange {
+            background: #ef6c00;
+        }
+
+        &.red {
+            background: #c62828;
+        }
+    }
+}

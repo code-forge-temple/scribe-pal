@@ -1,20 +1,6 @@
 .structure-card {
-    .structure-about,
-    .structure-foot {
-        display: block;
-        color: #888;
-        font-size: 12px;
-    }
-
     .structure-stage {
-        display: block;
-        position: relative;
         height: 260px;
-        margin: 6px 0;
-        overflow: hidden;
-        border-radius: 4px;
-        // The view's own (structureView.ts): seen before it's drawn.
-        background: #282c34;
 
         &.waiting {
             display: flex;
@@ -86,45 +72,4 @@
     > .card-note {
         margin: 4px 0;
     }
-
-    .structure-confidence {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 2px 10px;
-        margin-bottom: 4px;
-        font-size: 12px;
-
-        > span {
-            display: inline-flex;
-            align-items: center;
-            gap: 4px;
-        }
-    }
-
-    .structure-color {
-        display: block;
-        width: 10px;
-        height: 10px;
-        border-radius: 2px;
-    }
-
-    .structure-foot {
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: space-between;
-        gap: 0 10px;
-    }
-
-    a {
-        color: #0066cc;
-        cursor: pointer;
-
-        &:hover {
-            text-decoration: underline;
-        }
-    }
-}
-
-.dark-theme .structure-card a {
-    color: #6cb2ff;
 }

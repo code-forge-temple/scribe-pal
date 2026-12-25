@@ -30,4 +30,5 @@ export const MESSAGE_TYPES = {
     DELETE_ATTACHED_FILES: "deleteAttachedFiles",
     LOAD_3D_LIBRARY: "load3dLibrary",
     FETCH_STRUCTURE: "fetchStructure",
+    READ_LAND_OUTLINE: "readLandOutline",
 } as const;

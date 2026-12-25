@@ -100,6 +100,8 @@ export class ScribePal {
 
         await app.openChatBox(chatBox);
 
+        if (agenticSignal) await app.untilCommandsListed();
+
         return app;
     }
 
@@ -120,6 +122,20 @@ export class ScribePal {
             ...state,
         }}}}});
         await this.reload();
+    }
+
+    // While several browsers start at once, the first request can miss its 5 s limit: typing the / anew asks again. A command sent
+    // before the list arrives isn't known, and another message doesn't tell the model of the commands.
+    private async untilCommandsListed () {
+        const isListed = async () => (await this.nodes(byClass("chat-input-suggestion-value"))).length > 0;
+
+        for (let attempt = 0; attempt < 6; attempt++) {
+            await this.type("/", {escape: false});
+
+            if (await until(isListed, 6000)) return this.type("");
+        }
+
+        throw new Error("the command list didn't arrive");
     }
 
     // The chat scrolls to its end once more 200 ms after it appears: a click before that can land beside its target.

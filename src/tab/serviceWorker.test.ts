@@ -58,6 +58,7 @@ vi.mock("../common/browser", () => ({browser: {
         onMessage: {addListener: (listener: Listeners["message"]) => { mocks.listeners.message = listener; }},
         onConnect: {addListener: (listener: Listeners["connect"]) => { mocks.listeners.connect = listener; }},
         getPlatformInfo: vi.fn(),
+        getURL: (file: string) => `chrome-extension://id/${file}`,
     },
     webNavigation: {onCompleted: {addListener: (listener: Listeners["navigation"]) => { mocks.listeners.navigation = listener; }}},
     tabs: {
@@ -192,6 +193,18 @@ describe("the service worker", () => {
         const none = await send({type: MESSAGE_TYPES.FETCH_STRUCTURE, structure: {source: "pdb", id: "../4INS"}});
 
         expect(none.respond).toHaveBeenCalledExactlyOnceWith({state: "failed", reason: "No structure provided"});
+    });
+
+    it("hands over the land's outline, from the extension's own file", async () => {
+        const outline = {rings: [[0, 0, 1, 1]], borders: []};
+
+        vi.stubGlobal("fetch", vi.fn(async () => Response.json(outline)));
+
+        const {respond} = await send({type: MESSAGE_TYPES.READ_LAND_OUTLINE});
+
+        expect(respond).toHaveBeenCalledExactlyOnceWith({success: true, outline});
+        expect(fetch).toHaveBeenCalledExactlyOnceWith("chrome-extension://id/land.json");
+        vi.unstubAllGlobals();
     });
 
     it("captures the asking tab's own window", async () => {

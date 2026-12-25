@@ -5,6 +5,8 @@
  *    See the LICENSE file in the project root for more information.    *
  ************************************************************************/
 
+import {isRecord, textOf} from "./readers";
+
 const SOURCES = ["alphafold", "pdb", "pubchem"] as const;
 
 export type StructureSource = typeof SOURCES[number];
@@ -39,8 +41,6 @@ const ID_FORMS: Record<StructureSource, RegExp> = {
 // An id without its source tells it by its form. A number of 4 digits fits two: a PDB ID has letters, so it's PubChem's.
 const GUESS_ORDER: StructureSource[] = ["alphafold", "pubchem", "pdb"];
 
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
-
 const sourceOf = (given: unknown, id: string): StructureSource | undefined => {
     if (given === undefined || given === null) return GUESS_ORDER.find((source) => ID_FORMS[source].test(id));
 
@@ -55,7 +55,7 @@ export const readStructure = (data: unknown): StructureData | undefined => {
 
     const id = String(data.id).trim().toUpperCase();
     const source = sourceOf(data.source, id);
-    const name = typeof data.name === "string" ? data.name.trim() : "";
+    const name = textOf(data.name);
 
     return source && {source, id, ...(name ? {name} : {})};
 };
@@ -63,7 +63,7 @@ export const readStructure = (data: unknown): StructureData | undefined => {
 type SourceInfo = {
     label: string;
     page: (id: string) => string;
-    /** Named beside its credit, as the licence asks. */
+    /** Named in its credit, as the licence asks. */
     licence?: {name: string; url: string};
 };
 
