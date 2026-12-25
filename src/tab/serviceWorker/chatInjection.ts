@@ -31,31 +31,18 @@ const injectScript = async (tabId: number) => {
     });
 };
 
-const isChatShown = async (tabId: number, chatBoxId: string) => {
-    const querySelector = await polyfillScriptingExecuteScript({
-        target: {tabId},
-        func: (extensionName: string, chatBoxId: string) => {
-            const extensionNamespace = (window as unknown as Record<string, ExtensionNamespace>)[extensionName];
-
-            return extensionNamespace.shownChatBoxes[chatBoxId] || false;
-        },
-        args: [EXTENSION_NAME, chatBoxId],
-    });
-
-    return querySelector[0]?.result ?? false;
-};
-
+// Whether it's shown already is checked in the same step that draws it. Asked beforehand, two page loads that finished close
+// together were both told that it wasn't, and each drew the chat box: one copy on the other, saving over each other's messages.
 const showChat = async (tabId: number, chatBoxId: string) => {
-    const chatIsShown = await isChatShown(tabId, chatBoxId);
     const tabStorage = await getTabStorage(tabId);
     const chatBoxesCount = Object.keys(tabStorage.chatBoxes).length;
-
-    if (chatIsShown) return;
 
     await polyfillScriptingExecuteScript({
         target: {tabId},
         func: (extensionName: string, tabId: number, chatBoxId: string, chatBoxesCount: number) => {
             const extensionNamespace = (window as unknown as Record<string, ExtensionNamespace>)[extensionName];
+
+            if (extensionNamespace.shownChatBoxes[chatBoxId]) return;
 
             extensionNamespace.showChat(tabId, chatBoxId, chatBoxesCount);
             extensionNamespace.shownChatBoxes[chatBoxId] = true;

@@ -5,7 +5,7 @@
  *    See the LICENSE file in the project root for more information.    *
  ************************************************************************/
 
-import {beforeEach, describe, expect, it, vi} from "vitest";
+import {beforeEach, describe, expect, it, Mock, vi} from "vitest";
 import {EXTENSION_NAME, MESSAGE_TYPES} from "../common/constants";
 import "./serviceWorker";
 
@@ -92,7 +92,7 @@ const send = async (request: Record<string, unknown>, sender: unknown = {tab: {w
 
 const BODY = {type: "markdown-and-files", value: {text: "batteries", files: []}};
 
-// The scripts run in the tab, in order: is the script there, inject it, is this chat box shown, show it.
+// The scripts run in the tab, in order: is the script there, inject it, show the chat box.
 const scriptAnswers = (...results: unknown[]) => {
     for (const result of results) mocks.executeScript.mockResolvedValueOnce(result === undefined ? [] : [{result}]);
 };
@@ -204,13 +204,13 @@ describe("the service worker", () => {
     });
 
     it("shows a new chat box in the active tab, injecting the script only where it isn't yet", async () => {
-        scriptAnswers(false, undefined, false, undefined);
+        scriptAnswers(false, undefined, undefined);
         await send({type: MESSAGE_TYPES.ACTION_SHOW_CHAT});
         expect(mocks.executeScript).toHaveBeenCalledWith({target: {tabId: 5}, files: ["injectedScript.js"]});
         expect(shownChatBoxes()).toEqual([[EXTENSION_NAME, 5, expect.any(String), 0]]);
 
         vi.clearAllMocks();
-        scriptAnswers(true, false, undefined);
+        scriptAnswers(true, undefined);
         mocks.listeners.command("show-chat");
         await settle();
         expect(mocks.executeScript).not.toHaveBeenCalledWith(expect.objectContaining({files: ["injectedScript.js"]}));
@@ -219,7 +219,7 @@ describe("the service worker", () => {
 
     it("restores a page's chat boxes once its main frame has loaded", async () => {
         mocks.getTabStorage.mockResolvedValue({chatBoxes: {a: {}, b: {}}});
-        scriptAnswers(false, undefined, false, undefined, false, undefined);
+        scriptAnswers(false, undefined, undefined, undefined);
         mocks.listeners.navigation({tabId: 7, frameId: 0});
         await settle();
         expect(shownChatBoxes()).toEqual([[EXTENSION_NAME, 7, "a", 2], [EXTENSION_NAME, 7, "b", 2]]);
@@ -228,6 +228,27 @@ describe("the service worker", () => {
         mocks.listeners.navigation({tabId: 7, frameId: 3});
         await settle();
         expect(mocks.executeScript).not.toHaveBeenCalled();
+        mocks.getTabStorage.mockResolvedValue({chatBoxes: {}});
+    });
+
+    it("draws a chat box once when two page loads finish close together", async () => {
+        const page: Record<string, {showChat: Mock; shownChatBoxes: Record<string, boolean>}> = {};
+
+        vi.stubGlobal("window", page);
+        mocks.getTabStorage.mockResolvedValue({chatBoxes: {a: {}, b: {}}});
+        mocks.executeScript.mockImplementation(async ({files, func, args}: {files?: string[]; func?: (...args: unknown[]) => unknown; args: unknown[]}) => {
+            if (files) page[EXTENSION_NAME] ??= {showChat: vi.fn(), shownChatBoxes: {}};
+
+            return [{result: func?.(...args)}];
+        });
+
+        mocks.listeners.navigation({tabId: 7, frameId: 0});
+        mocks.listeners.navigation({tabId: 7, frameId: 0});
+        await settle();
+        expect(page[EXTENSION_NAME].showChat.mock.calls).toEqual([[7, "a", 2], [7, "b", 2]]);
+
+        vi.unstubAllGlobals();
+        mocks.executeScript.mockReset();
         mocks.getTabStorage.mockResolvedValue({chatBoxes: {}});
     });
 
