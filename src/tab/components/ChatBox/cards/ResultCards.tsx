@@ -17,6 +17,12 @@ import {FlightCard} from "./flight/FlightCard";
 import {readFlight} from "./flight/flightData";
 import {StructureCard} from "./structure/StructureCard";
 
+type ResultProps = {
+    data: unknown;
+    /** Whether it came on this page: a chat goes along to each page opened in its tab, where its results are no news. */
+    isNew: boolean;
+};
+
 const Unreadable = ({what}: {what: string}) => <CardNote>The result&apos;s {what} can&apos;t be drawn: its data isn&apos;t in a form ScribePal reads.</CardNote>;
 
 const ChartResult = ({data}: {data: unknown}) => {
@@ -31,10 +37,10 @@ const StructureResult = ({data}: {data: unknown}) => {
     return structure ? <StructureCard key={structureReference(structure)} structure={structure} /> : <Unreadable what="3D structure" />;
 };
 
-const EarthquakeResult = ({data}: {data: unknown}) => {
+const EarthquakeResult = ({data, isNew}: ResultProps) => {
     const earthquakes = useMemo(() => readEarthquakes(data), [data]);
 
-    return earthquakes ? <EarthquakeCard data={earthquakes} /> : <Unreadable what="earthquake map" />;
+    return earthquakes ? <EarthquakeCard data={earthquakes} newResult={isNew ? data as object : undefined} /> : <Unreadable what="earthquake map" />;
 };
 
 const FlightResult = ({data}: {data: unknown}) => {
@@ -44,12 +50,14 @@ const FlightResult = ({data}: {data: unknown}) => {
 };
 
 // By the names in cardsOf.ts.
-const RESULTS: Record<string, ComponentType<{data: unknown}>> = {
+const RESULTS: Record<string, ComponentType<ResultProps>> = {
     chart: ChartResult,
     structure: StructureResult,
     earthquake: EarthquakeResult,
     flight: FlightResult,
 };
+
+const isNew = ({receivedAt = 0}: CommandResults) => receivedAt >= performance.timeOrigin;
 
 /** The cards of a command's result, under its reply. */
 export const ResultCards = React.memo(({results}: {results?: CommandResults}) => (
@@ -57,7 +65,7 @@ export const ResultCards = React.memo(({results}: {results?: CommandResults}) =>
         {results?.cards?.map(({card, data}, index) => {
             const Result = RESULTS[card.toLowerCase()];
 
-            return <CardBoundary key={index}><Result data={data} /></CardBoundary>;
+            return <CardBoundary key={index}><Result data={data} isNew={isNew(results)} /></CardBoundary>;
         })}
     </>
 ));

@@ -29,6 +29,12 @@ const landOf = async (map: DomNode) => attr(findAll(map, byClass("world-map-land
 
 const drawnWidth = async () => Number(attr(await lastMap(), "viewbox")?.split(" ")[2] ?? attr(await lastMap(), "viewBox")?.split(" ")[2]);
 
+const stageOf = async (around: DomNode) => attr(findAll(around, byClass("quake-marks"))[0], "class");
+
+const firstMark = async (property: string) => suite.app.call<string>(
+    findAll(await lastMap(), byClass("quake-mark"))[0], "function (name) { return getComputedStyle(this)[name]; }", property
+);
+
 test("a command's earthquakes are drawn on a map of the world, and the model reads a summary", async () => {
     await show(WORLD);
     await expect.poll(async () => (await landOf(await lastMap())).length, "the land's outline is there").toBeGreaterThan(10_000);
@@ -72,6 +78,32 @@ test("those near a place are on a map of the circle searched, drawn anew for a w
     await expect.poll(drawnWidth, "a px of the map stays a px").toBe(before + 200);
 });
 
+test("a new result's quakes appear one after another, and are all there after a reload", async () => {
+    const stages: (string | undefined)[] = [];
+
+    suite.backend.jobResult = {card: "earthquake", data: TOKYO};
+    suite.backend.replies.push("Here they are.");
+
+    const count = (await suite.app.nodes(byClass("world-map"))).length;
+    const sent = suite.app.send("/research earthquakes");
+
+    await expect.poll(async () => (await suite.app.nodes(byClass("world-map"))).length).toBe(count + 1);
+    await expect.poll(async () => {
+        stages.push(await stageOf(await lastMap()));
+
+        return stages.at(-1);
+    }, {intervals: [100]}).toBe("quake-marks over");
+    await sent;
+    expect.soft(stages, "it played").toContain("quake-marks playing");
+    expect.soft(await firstMark("visibility")).toBe("visible");
+    expect.soft(await firstMark("animationName"), "nothing moves any more").toBe("none");
+
+    await suite.app.reload();
+    await expect.poll(async () => (await suite.app.nodes(byClass("world-map"))).length).toBe(count + 1);
+    expect.soft(await stageOf(await lastMap()), "it isn't new on the next page").toBe("quake-marks over");
+    expect.soft(await firstMark("visibility")).toBe("visible");
+});
+
 test("they open large, as high as fits", async () => {
     await suite.app.click((await suite.app.nodes(byClass("card-enlarge"))).at(-1)!);
     await expect.poll(async () => (await suite.app.nodes(byClass("large-card-modal"))).length).toBe(1);
@@ -82,5 +114,6 @@ test("they open large, as high as fits", async () => {
     expect.soft(box.bottom - box.top).toBe(600);
     expect.soft((await place(dialog)).bottom).toBeLessThanOrEqual(1000);
     expect.soft(findAll(dialog, byClass("quake-mark"))).toHaveLength(TOKYO.quakes.length);
+    await expect.poll(async () => stageOf(await suite.app.node(byClass("large-card-modal"))), "they play in it, and stay").toBe("quake-marks over");
     await suite.app.clickButton("Close");
 });

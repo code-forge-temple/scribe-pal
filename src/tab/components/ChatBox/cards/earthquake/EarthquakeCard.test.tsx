@@ -19,10 +19,14 @@ const {sendMessage} = vi.hoisted(() => ({sendMessage: vi.fn()}));
 
 vi.mock("../../../../privilegedAPIs/privilegedAPIs", () => ({polyfillRuntimeSendMessage: sendMessage}));
 
-vi.stubGlobal("ResizeObserver", class {
+const Observer = class {
     observe = vi.fn();
     disconnect = vi.fn();
-});
+};
+
+vi.stubGlobal("ResizeObserver", Observer);
+vi.stubGlobal("IntersectionObserver", Observer);
+vi.stubGlobal("matchMedia", () => ({matches: false}));
 
 const read = (data: unknown) => readEarthquakes(data) as EarthquakeData;
 

@@ -5,10 +5,14 @@
  *    See the LICENSE file in the project root for more information.    *
  ************************************************************************/
 
-import React, {useMemo, useRef} from "react";
+import React, {CSSProperties, useMemo, useRef} from "react";
 import {circleAround, frameAround, linePath, MapFrame, project, Size, useBoxSize, WorldMap, worldFrame} from "../../../WorldMap";
 import {ageOf, EarthquakeData, Quake, SearchedPlace} from "./earthquakeData";
 import {magnitudeText, quakeDetails, regionText, titleText} from "./earthquakeText";
+import {radiusOf} from "./quakeSizes";
+import {POP_MS, popDelays, WAVE_MS} from "./quakeTimes";
+import {QuakeWaves} from "./QuakeWaves";
+import {Stage, useQuakePlay} from "./useQuakePlay";
 
 // Until its place is measured.
 const FIRST_WIDTH = 480;
@@ -28,18 +32,46 @@ const frameOf = ({place}: EarthquakeData, size: Size): MapFrame => (place
     : worldFrame(WORLD_CENTER_LNG, size.width)
 );
 
-// A step of magnitude is 32 times the energy: drawn to scale, a strong quake would cover the map or a weak one couldn't be seen.
-const radiusOf = ({magnitude}: Quake, {width}: MapFrame) => (
-    Math.min(24, 2.5 + 1.25 * 1.5 ** (magnitude - 2)) * Math.min(1.6, Math.max(1, Math.sqrt(width / 600)))
-);
+// For the animations in EarthquakeCard.scss.
+const PLAY_TIMES = {"--quake-pop": `${POP_MS}ms`, "--quake-wave": `${WAVE_MS}ms`} as CSSProperties;
 
-const QuakeMark = ({data, quake, frame}: {data: EarthquakeData; quake: Quake; frame: MapFrame}) => {
+const popStyle = (radius: number, delay: number) => ({animationDelay: `${delay}ms`, "--quake-pop-from": `${2.1 * radius}px`}) as CSSProperties;
+
+type QuakeMarkProps = {
+    data: EarthquakeData;
+    quake: Quake;
+    frame: MapFrame;
+    /** When it appears, while the map plays. */
+    delay?: number;
+};
+
+const QuakeMark = ({data, quake, frame, delay}: QuakeMarkProps) => {
     const [x, y] = project(frame, quake);
+    const radius = radiusOf(quake, frame);
 
     return (
-        <circle className="quake-mark" cx={x} cy={y} r={radiusOf(quake, frame)} fill={ageOf(data, quake).color}>
+        <circle
+            className="quake-mark"
+            cx={x}
+            cy={y}
+            r={radius}
+            fill={ageOf(data, quake).color}
+            style={delay === undefined ? undefined : popStyle(radius, delay)}
+        >
             <title>{[`${magnitudeText(quake)} ${regionText(quake)}`, ...quakeDetails(data, quake)].join(" · ")}</title>
         </circle>
+    );
+};
+
+const QuakeMarks = ({data, frame, stage}: {data: EarthquakeData; frame: MapFrame; stage: Stage}) => {
+    const delays = useMemo(() => (stage === "playing" ? popDelays(data) : undefined), [data, stage]);
+
+    return (
+        <g className={`quake-marks ${stage}`} style={PLAY_TIMES}>
+            {delays && <QuakeWaves data={data} frame={frame} delays={delays} />}
+            {/* The strongest first, so that the smaller ones lie on them. */}
+            {data.quakes.map((quake) => <QuakeMark key={quake.id} data={data} quake={quake} frame={frame} delay={delays?.get(quake)} />)}
+        </g>
     );
 };
 
@@ -54,21 +86,24 @@ const PlaceMark = ({place, frame}: {place: SearchedPlace; frame: MapFrame}) => {
     );
 };
 
-/** The quakes on a map of the world, or of the circle searched around a place: larger for stronger ones, in the color of their age. */
-export const EarthquakeMap = ({data, isLarge}: {data: EarthquakeData; isLarge: boolean}) => {
+/**
+ * The quakes on a map of the world, or of the circle searched around a place: larger for stronger ones, in the color of their age. Those
+ * of a new result, and on a large map, appear one after another.
+ */
+export const EarthquakeMap = ({data, newResult, isLarge}: {data: EarthquakeData; newResult?: object; isLarge: boolean}) => {
     const stageRef = useRef<HTMLSpanElement>(null);
     const box = useBoxSize(stageRef);
     const width = box?.width ?? FIRST_WIDTH;
     // Only a place's large map has a height of its own to fill: the others are as high as they are drawn.
     const height = (isLarge && data.place && box?.height) || PLACE_HEIGHT;
     const frame = useMemo(() => frameOf(data, {width, height}), [data, width, height]);
+    const stage = useQuakePlay(stageRef, {result: newResult, isLarge, hasQuakes: data.quakes.length > 0});
 
     return (
         <span ref={stageRef} className={`card-stage quake-stage${data.place ? " of-place" : ""}`}>
             <WorldMap frame={frame} label={`${titleText(data)}, on a map`}>
                 {data.place && <path className="quake-area" d={linePath(frame, placeCircle(data.place))} />}
-                {/* The strongest first, so that the smaller ones lie on them. */}
-                {data.quakes.map((quake) => <QuakeMark key={quake.id} data={data} quake={quake} frame={frame} />)}
+                <QuakeMarks data={data} frame={frame} stage={stage} />
                 {data.place && <PlaceMark place={data.place} frame={frame} />}
             </WorldMap>
         </span>

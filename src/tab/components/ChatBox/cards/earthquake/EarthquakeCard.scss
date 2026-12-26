@@ -1,3 +1,45 @@
+// From large and orange to its own size and color. Hidden only until it starts: a visibility animated from hidden shows from the first
+// moment on. Its radius, not a scale: a browser gives each scaled circle a layer of its own, and with 500 of them drops frames.
+@keyframes quake-pop {
+    from {
+        visibility: hidden;
+        fill: #ff7a1f;
+        r: var(--quake-pop-from);
+    }
+}
+
+@keyframes quake-ring-grow {
+    from {
+        transform: scale(0.05);
+    }
+}
+
+@keyframes quake-ring-fade {
+    0%,
+    100% {
+        opacity: 0;
+    }
+
+    5% {
+        opacity: 1;
+    }
+}
+
+@keyframes quake-glow {
+    0%,
+    100% {
+        opacity: 0;
+    }
+
+    25% {
+        opacity: 0.8;
+    }
+
+    50% {
+        opacity: 0.64;
+    }
+}
+
 .earthquake-card {
     &.large .quake-stage {
         .world-map {
@@ -14,6 +56,30 @@
         fill-opacity: 0.8;
         stroke: #282c34;
         stroke-width: 0.8;
+    }
+
+    .quake-marks.waiting .quake-mark {
+        visibility: hidden;
+    }
+
+    .quake-marks.playing .quake-mark {
+        animation: quake-pop var(--quake-pop) cubic-bezier(0.33, 1, 0.68, 1) backwards;
+    }
+
+    .quake-waves {
+        pointer-events: none;
+    }
+
+    .quake-ring {
+        transform-box: fill-box;
+        transform-origin: center;
+        animation:
+            quake-ring-grow var(--quake-wave) cubic-bezier(0.33, 1, 0.68, 1) both,
+            quake-ring-fade var(--quake-wave) linear both;
+    }
+
+    .quake-glow {
+        animation: quake-glow var(--quake-wave) linear both;
     }
 
     .quake-area {

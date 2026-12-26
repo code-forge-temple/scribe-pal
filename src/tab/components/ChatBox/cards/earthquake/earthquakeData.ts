@@ -45,6 +45,9 @@ export type EarthquakeData = {
     isCapped: boolean;
 };
 
+/** How many of the strongest a card lists. */
+export const LISTED = 5;
+
 const ALERTS = ["green", "yellow", "orange", "red"] as const;
 
 // A date past this can't be formatted.

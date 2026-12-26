@@ -10,11 +10,9 @@ import {withShadowStyles} from "../../../../utils/withShadowStyles";
 import {CardFoot, CardFrame, CardHeading, CardLegend, CardLink, CardNote} from "../CardFrame";
 import {OpenLargeContext} from "../openLarge";
 import styles from "./EarthquakeCard.scss?inline";
-import {ageOf, agesShown, EarthquakeData, Quake} from "./earthquakeData";
+import {ageOf, agesShown, EarthquakeData, LISTED, Quake} from "./earthquakeData";
 import {EarthquakeMap} from "./EarthquakeMap";
 import {aboutText, countText, noneText, quakeDetails, regionText, SOURCES, timeText, titleText} from "./earthquakeText";
-
-const LISTED = 5;
 
 const LICENCE = {name: "CC BY 4.0", url: "https://creativecommons.org/licenses/by/4.0/"};
 
@@ -36,15 +34,22 @@ const QuakeRow = ({data, quake}: {data: EarthquakeData; quake: Quake}) => (
     </span>
 );
 
+type EarthquakeCardProps = {
+    data: EarthquakeData;
+    /** The result it came in, if that's new: the map plays its quakes, once for each result. */
+    newResult?: object;
+    isLarge?: boolean;
+};
+
 /** Recent earthquakes on a map, with the strongest listed. */
-export const EarthquakeCard = withShadowStyles(({data, isLarge = false}: {data: EarthquakeData; isLarge?: boolean}) => {
+export const EarthquakeCard = withShadowStyles(({data, newResult, isLarge = false}: EarthquakeCardProps) => {
     const openLarge = useContext(OpenLargeContext);
     const {quakes, source, checkedAt} = data;
 
     return (
         <CardFrame className="earthquake-card" isLarge={isLarge} onEnlarge={() => openLarge(<EarthquakeCard data={data} isLarge={true} />)}>
             <CardHeading title={titleText(data)} about={aboutText(data)} />
-            <EarthquakeMap data={data} isLarge={isLarge} />
+            <EarthquakeMap data={data} newResult={newResult} isLarge={isLarge} />
             {quakes.length ? (
                 <>
                     <CardLegend label={countText(data)} colors={agesShown(data)} />
