@@ -1,0 +1,106 @@
+.flight-card {
+    .flight-stage {
+        height: 240px;
+
+        .world-map {
+            height: 100%;
+        }
+    }
+
+    &.large .flight-stage {
+        height: 60vh;
+    }
+
+    .flight-route,
+    .flight-flown {
+        fill: none;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+    }
+
+    .flight-route {
+        stroke: rgba(255, 255, 255, 0.6);
+        stroke-width: 1.5;
+        stroke-dasharray: 5 5;
+    }
+
+    .flight-flown {
+        stroke: #ffa726;
+        stroke-width: 3;
+    }
+
+    .flight-plane {
+        fill: #ffa726;
+        stroke: #282c34;
+        stroke-width: 1;
+    }
+
+    .flight-status {
+        display: inline-block;
+        padding: 1px 8px;
+        border-radius: 10px;
+        background: #6d778a;
+        color: white;
+        font-size: 12px;
+
+        &.heard {
+            background: #2e7d32;
+        }
+    }
+
+    .flight-times {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin: 6px 0;
+        font-size: 14px;
+        white-space: nowrap;
+
+        b {
+            font-weight: bold;
+        }
+    }
+
+    .flight-progress {
+        flex: 1;
+        display: block;
+        height: 4px;
+        border-radius: 2px;
+        background: rgba(136, 136, 136, 0.35);
+
+        > span {
+            display: block;
+            height: 100%;
+            border-radius: 2px;
+            background: #ffa726;
+        }
+
+        &.unknown {
+            height: 0;
+            border-top: 2px dashed rgba(136, 136, 136, 0.6);
+            // Rounded, its dashes run together.
+            border-radius: 0;
+            background: none;
+        }
+    }
+
+    .flight-figures {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 10px;
+        margin-bottom: 6px;
+        font-size: 14px;
+    }
+
+    .flight-figure {
+        display: block;
+        color: #888;
+        font-size: 12px;
+    }
+
+    .flight-detail {
+        display: block;
+        margin-bottom: 6px;
+        font-size: 13px;
+    }
+}

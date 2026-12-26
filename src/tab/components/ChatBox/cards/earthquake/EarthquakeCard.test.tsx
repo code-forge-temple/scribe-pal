@@ -70,7 +70,7 @@ describe("an earthquake card", () => {
     it("names the place searched, credits EMSC with its licence, and opens large", async () => {
         const {container, openLarge, unmount} = await show(read(TOKYO));
 
-        expect(container.querySelector(".quake-place")).toHaveTextContent("Tokyo");
+        expect(container.querySelector(".map-place")).toHaveTextContent("Tokyo");
         expect(container.querySelector(".quake-area")).toBeInTheDocument();
         expect(screen.getByRole("link", {name: "CC BY 4.0"})).toBeInTheDocument();
         fireEvent.click(screen.getByRole("button", {name: "Open large"}));

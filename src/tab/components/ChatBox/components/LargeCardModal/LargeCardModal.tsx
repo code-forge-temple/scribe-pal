@@ -5,7 +5,8 @@
  *    See the LICENSE file in the project root for more information.    *
  ************************************************************************/
 
-import React, {Fragment} from "react";
+import React from "react";
+import {CardBoundary} from "../../cards/CardFrame";
 import type {LargeCard} from "../../cards/openLarge";
 import {withShadowStyles} from "../../../../utils/withShadowStyles";
 import styles from "./LargeCardModal.scss?inline";
@@ -19,7 +20,7 @@ type LargeCardModalProps = {
 export const LargeCardModal = withShadowStyles(({shown, onClose}: LargeCardModalProps) => (
     shown ? (
         <div className="large-card-modal">
-            <Fragment key={shown.opening}>{shown.card}</Fragment>
+            <CardBoundary key={shown.opening}>{shown.card}</CardBoundary>
             <div className="modal-buttons">
                 <button onClick={onClose}>Close</button>
             </div>

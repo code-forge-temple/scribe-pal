@@ -5,7 +5,7 @@
  *    See the LICENSE file in the project root for more information.    *
  ************************************************************************/
 
-import {LatLng, radians} from "./geo";
+import {degrees, LatLng, radians} from "./geo";
 
 export type Size = {width: number; height: number};
 
@@ -98,13 +98,27 @@ export const project = (frame: MapFrame, {lat, lng}: LatLng): [number, number] =
 
 const pathThrough = (points: [number, number][]) => points.map(([x, y], index) => `${index ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join("");
 
-/** A line through points whose longitudes run on past ±180°, as the frame's do. */
-export const linePath = (frame: MapFrame, points: LatLng[]) => pathThrough(points.map(({lat, lng}) => place(frame, lng, lat)));
+const TURNS = [-360, 0, 360];
+
+/** The turns of the globe on which the longitudes are on the map: Eurasia can be on both sides of one of the Pacific. */
+const turnsShown = ({west, east}: MapFrame, lng: Span) => TURNS.filter((turn) => lng.max + turn >= west && lng.min + turn <= east);
+
+/** A line through points whose longitudes run on past ±180°. */
+export const linePath = (frame: MapFrame, points: LatLng[]) => (points.length
+    ? turnsShown(frame, spanOf(points.map(({lng}) => lng))).map((turn) => pathThrough(points.map(({lat, lng}) => place(frame, lng + turn, lat)))).join("")
+    : ""
+);
+
+/** Of a heading on the map, clockwise from up: it stretches the north and south. */
+export const screenAngle = (frame: MapFrame, {lat}: Pick<LatLng, "lat">, headingDeg: number) => {
+    const acrossDegree = frame.width / (frame.east - frame.west) / Math.cos(radians(lat));
+    const upDegree = frame.height / (frame.north - frame.south);
+
+    return Math.round(degrees(Math.atan2(Math.sin(radians(headingDeg)) * acrossDegree, Math.cos(radians(headingDeg)) * upDegree)));
+};
 
 /** Points as the outline's file has them: [lng, lat, lng, lat, …]. */
 export type FlatLine = number[];
-
-const TURNS = [-360, 0, 360];
 
 const shapePath = (line: FlatLine, frame: MapFrame, isClosed: boolean) => {
     const lngs = line.filter((_, index) => index % 2 === 0);
@@ -117,9 +131,7 @@ const shapePath = (line: FlatLine, frame: MapFrame, isClosed: boolean) => {
     // Too small to be seen, as most islands on a map of the world.
     if (Math.max(lengthOf(lng) / (frame.east - frame.west) * frame.width, lengthOf(lat) / (frame.north - frame.south) * frame.height) < 0.7) return "";
 
-    // Eurasia can be on both sides of a map of the Pacific.
-    return TURNS
-        .filter((turn) => lng.max + turn >= frame.west && lng.min + turn <= frame.east)
+    return turnsShown(frame, lng)
         .map((turn) => pathThrough(lngs.map((value, index) => place(frame, value + turn, lats[index]))) + (isClosed ? "Z" : ""))
         .join("");
 };

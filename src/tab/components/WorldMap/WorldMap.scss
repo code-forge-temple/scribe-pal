@@ -11,6 +11,26 @@
     stroke-width: 0.6;
 }
 
+// A place a card marks on its map, and its name.
+.map-place {
+    pointer-events: none;
+
+    circle {
+        fill: white;
+        stroke: rgba(255, 255, 255, 0.3);
+        stroke-width: 5;
+    }
+
+    text {
+        fill: white;
+        font: 600 12px system-ui, sans-serif;
+        // Read on land, borders and marks alike.
+        paint-order: stroke;
+        stroke: #282c34;
+        stroke-width: 3;
+    }
+}
+
 .world-map-borders {
     fill: none;
     stroke: #6d778a;

@@ -95,14 +95,14 @@ const redIn = (canvas: DomNode) => suite.app.call<number>(canvas, `function () {
 
 const toEnd = async () => suite.app.call<number>(await suite.app.node(byClass("chat-log")), "function () { return this.scrollHeight - this.clientHeight - this.scrollTop; }");
 
-test("a command's structure is drawn in 3D, turned by a drag and zoomed by the wheel, and the model is told of it", async () => {
+test("a command's structure is drawn in 3D, turned by a drag and zoomed by the wheel, and the model reads only the text beside it", async () => {
     await run(["A molecule.", card("pubchem", "1", "Something")]);
 
     const canvas = await suite.app.node(byTag("canvas"));
 
     await expect.poll(() => redIn(canvas), "its oxygens show").toBeGreaterThan(100);
     expect.soft(await suite.app.texts(byClass("card-title"))).toEqual(["Testane"]);
-    expect.soft(suite.backend.lastChat.messages.at(-1)?.content).toMatch(/A molecule\.\n\nThe user already sees the 3D structure[^\n]+\n\n3D structure: Something, PubChem 1/);
+    expect.soft(suite.backend.lastChat.messages.at(-1)?.content).toMatch(/A molecule\.$/);
 
     const before = await redIn(canvas);
     const [x, y] = await suite.app.centre(canvas);

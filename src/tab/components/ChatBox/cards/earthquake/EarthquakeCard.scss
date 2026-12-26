@@ -16,25 +16,6 @@
         stroke-width: 0.8;
     }
 
-    .quake-place {
-        pointer-events: none;
-
-        circle {
-            fill: white;
-            stroke: rgba(255, 255, 255, 0.3);
-            stroke-width: 5;
-        }
-
-        text {
-            fill: white;
-            font: 600 12px system-ui, sans-serif;
-            // Read on land, borders and quakes alike.
-            paint-order: stroke;
-            stroke: #282c34;
-            stroke-width: 3;
-        }
-    }
-
     .quake-area {
         fill: rgba(255, 255, 255, 0.05);
         stroke: rgba(255, 255, 255, 0.6);

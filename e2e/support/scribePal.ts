@@ -141,8 +141,13 @@ export class ScribePal {
     // The chat scrolls to its end once more 200 ms after it appears: a click before that can land beside its target.
     async reload () {
         await this.page.reload();
-        await this.node(MESSAGE_INPUT, "first", 10000);
+        await waitFor(async () => this.isShown(await this.node(MESSAGE_INPUT, "first", 10000)), "the chat box to show");
         await this.page.waitForTimeout(800);
+    }
+
+    // It's in the page before it's shown: on a busy computer for longer than a test waits.
+    private isShown ({backendNodeId}: DomNode) {
+        return this.cdp.send("DOM.getBoxModel", {backendNodeId}).then(() => true, () => false);
     }
 
     close () {

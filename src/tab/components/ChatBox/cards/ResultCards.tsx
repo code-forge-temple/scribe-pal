@@ -8,11 +8,13 @@
 import React, {ComponentType, useMemo} from "react";
 import {readStructure, structureReference} from "../../../utils/structureData";
 import {CommandResults} from "../../../utils/types";
-import {CardNote} from "./CardFrame";
+import {CardBoundary, CardNote} from "./CardFrame";
 import {ChartCard} from "./chart/ChartCard";
 import {readChart} from "./chart/chartData";
 import {EarthquakeCard} from "./earthquake/EarthquakeCard";
 import {readEarthquakes} from "./earthquake/earthquakeData";
+import {FlightCard} from "./flight/FlightCard";
+import {readFlight} from "./flight/flightData";
 import {StructureCard} from "./structure/StructureCard";
 
 const Unreadable = ({what}: {what: string}) => <CardNote>The result&apos;s {what} can&apos;t be drawn: its data isn&apos;t in a form ScribePal reads.</CardNote>;
@@ -35,8 +37,19 @@ const EarthquakeResult = ({data}: {data: unknown}) => {
     return earthquakes ? <EarthquakeCard data={earthquakes} /> : <Unreadable what="earthquake map" />;
 };
 
+const FlightResult = ({data}: {data: unknown}) => {
+    const flight = useMemo(() => readFlight(data), [data]);
+
+    return flight ? <FlightCard data={flight} /> : <Unreadable what="flight" />;
+};
+
 // By the names in cardsOf.ts.
-const RESULTS: Record<string, ComponentType<{data: unknown}>> = {chart: ChartResult, structure: StructureResult, earthquake: EarthquakeResult};
+const RESULTS: Record<string, ComponentType<{data: unknown}>> = {
+    chart: ChartResult,
+    structure: StructureResult,
+    earthquake: EarthquakeResult,
+    flight: FlightResult,
+};
 
 /** The cards of a command's result, under its reply. */
 export const ResultCards = React.memo(({results}: {results?: CommandResults}) => (
@@ -44,7 +57,7 @@ export const ResultCards = React.memo(({results}: {results?: CommandResults}) =>
         {results?.cards?.map(({card, data}, index) => {
             const Result = RESULTS[card.toLowerCase()];
 
-            return <Result key={index} data={data} />;
+            return <CardBoundary key={index}><Result data={data} /></CardBoundary>;
         })}
     </>
 ));

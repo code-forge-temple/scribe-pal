@@ -7,7 +7,7 @@
 
 import React, {useMemo} from "react";
 import {HighlightedCode} from "../../../HighlightedCode";
-import {CardNote} from "../CardFrame";
+import {CardBoundary, CardNote} from "../CardFrame";
 import {ChartCard} from "./ChartCard";
 import {readChartBlock} from "./chartData";
 
@@ -22,7 +22,7 @@ export const ChartBlock = React.memo(({code, isWriting}: ChartBlockProps) => {
     const chart = useMemo(() => readChartBlock(code), [code]);
 
     // By its code: a reply sent again can bring another chart here, which mustn't start with this one's hidden lines.
-    if (chart) return <ChartCard key={code} chart={chart} />;
+    if (chart) return <CardBoundary key={code}><ChartCard chart={chart} /></CardBoundary>;
 
     if (isWriting) return <CardNote role="status">Drawing chart…</CardNote>;
 

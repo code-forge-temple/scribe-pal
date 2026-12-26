@@ -6,8 +6,8 @@
  ************************************************************************/
 
 import {describe, expect, it} from "vitest";
-import {circleAround, distanceKm} from "./geo";
-import {frameAround, linePath, project, shapesPath, worldFrame} from "./mapFrame";
+import {circleAround, distanceKm, greatCircle, pathKm, runOn} from "./geo";
+import {frameAround, linePath, project, screenAngle, shapesPath, worldFrame} from "./mapFrame";
 
 const TOKYO = {lat: 35.69, lng: 139.69};
 const SUVA = {lat: -18.14, lng: 178.44};
@@ -21,6 +21,29 @@ describe("distances", () => {
 
     it("make a circle of points that far away", () => {
         for (const point of circleAround(SUVA, 800)) expect(distanceKm(SUVA, point)).toBeCloseTo(800, 5);
+    });
+});
+
+describe("routes", () => {
+    const ANCHORAGE = {lat: 61.17, lng: -149.99};
+
+    it("are the shortest, their longitudes running on over the 180° line", () => {
+        const route = greatCircle(TOKYO, ANCHORAGE);
+
+        expect(pathKm(route)).toBeCloseTo(distanceKm(TOKYO, ANCHORAGE), 0);
+        expect(route[route.length - 1].lng).toBeCloseTo(360 - 149.99, 5);
+        expect(Math.max(...route.map(({lat}) => lat)), "north of both").toBeGreaterThan(61.17);
+    });
+
+    it("between the same place, or two opposite ones, are a line", () => {
+        expect(greatCircle(TOKYO, TOKYO)).toHaveLength(2);
+        expect(greatCircle({lat: 0, lng: 0}, {lat: 0, lng: 180})).toHaveLength(2);
+    });
+
+    it("run on whichever way they cross the line", () => {
+        expect(runOn([{lat: 0, lng: 170}, {lat: 0, lng: -170}, {lat: 0, lng: 175}]).map(({lng}) => lng)).toEqual([170, 190, 175]);
+        expect(runOn([{lat: 0, lng: -170}, {lat: 0, lng: 170}]).map(({lng}) => lng)).toEqual([-170, -190]);
+        expect(runOn([])).toEqual([]);
     });
 });
 
@@ -67,6 +90,16 @@ describe("a map", () => {
         expect(frame.east - frame.west).toBeLessThanOrEqual(360.001);
         expect(frame.width).toBeLessThanOrEqual(SIZE.width);
         expect(frame.height).toBeLessThanOrEqual(SIZE.height);
+    });
+
+    it("draws a line on the turn of the globe it shows, and a heading as the map stretches it", () => {
+        const pacific = worldFrame(180, 360);
+
+        expect(linePath(pacific, [{lat: 0, lng: -170}, {lat: 0, lng: -160}])).toBe("M190.0 82.0L200.0 82.0");
+        expect(linePath(pacific, [])).toBe("");
+        expect(screenAngle(pacific, {lat: 0}, 90)).toBe(90);
+        expect(screenAngle(pacific, {lat: 0}, 180)).toBe(180);
+        expect(screenAngle(pacific, {lat: 60}, 45), "flatter in the north, whose degrees of longitude are short").toBe(63);
     });
 
     it("draws the land on it, on each turn of the globe it shows, without what is too small to be seen", () => {

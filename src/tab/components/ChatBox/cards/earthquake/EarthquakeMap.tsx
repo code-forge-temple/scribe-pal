@@ -47,7 +47,7 @@ const PlaceMark = ({place, frame}: {place: SearchedPlace; frame: MapFrame}) => {
     const [x, y] = project(frame, place);
 
     return (
-        <g className="quake-place">
+        <g className="map-place">
             <circle cx={x} cy={y} r={4} />
             <text x={x + 9} y={y + 4}>{place.name}</text>
         </g>

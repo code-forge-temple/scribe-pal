@@ -12,6 +12,8 @@ import {readStructure, structureReference} from "../../../utils/structureData";
 import {readChart} from "./chart/chartData";
 import {readEarthquakes} from "./earthquake/earthquakeData";
 import {earthquakeSummary} from "./earthquake/earthquakeText";
+import {readFlight} from "./flight/flightData";
+import {flightSummary} from "./flight/flightText";
 
 type CardKind = {
     canDraw: (data: unknown) => boolean;
@@ -19,6 +21,8 @@ type CardKind = {
     inWords?: (data: unknown) => string | undefined;
     /** Told to the model of one that is drawn under its reply. */
     drawnNote: string;
+    /** The requests for which the model is told of it at all; every one without it. */
+    toldFor?: RegExp;
 };
 
 // By the name a result gives them.
@@ -35,8 +39,10 @@ const KINDS: Record<string, CardKind> = {
 
             return structure && `3D structure: ${structure.name ? `${structure.name}, ` : ""}${structureReference(structure)}`;
         },
-        drawnNote: "The user already sees the 3D structure named here, drawn right under your reply. Answer from the rest of the result:"
-            + " don't describe the picture, and don't offer to show one.",
+        drawnNote: "A 3D picture of it is shown to the user under your reply: don't describe it.",
+        // Told of it with a report on the molecule, llama3.2:3b and gemma3:4b added formulas, weights and links of their own to a third of
+        // their replies, and to 1 of 22 when they weren't. Asked for the picture, they'd deny it without this.
+        toldFor: /\b3-?d\b|structure|shape|picture|image|show|see\b|look/i,
     },
     earthquake: {
         canDraw: (data) => readEarthquakes(data) !== undefined,
@@ -47,6 +53,16 @@ const KINDS: Record<string, CardKind> = {
         },
         drawnNote: "The user already sees these earthquakes on a map, right under your reply, with the strongest listed with their times and links."
             + " So answer in two or three sentences, without a list or a table of them, and don't offer a map.",
+    },
+    flight: {
+        canDraw: (data) => readFlight(data) !== undefined,
+        inWords: (data) => {
+            const flight = readFlight(data);
+
+            return flight && flightSummary(flight);
+        },
+        drawnNote: "The user already sees this flight on a map, right under your reply, with its status, times and figures."
+            + " So answer in one to three sentences, without listing them all again, and don't offer a map.",
     },
 };
 
@@ -83,22 +99,31 @@ export const readableResult = (result: unknown): unknown => {
     return texts.length + cards.length === result.length ? [...texts, ...cards.map(cardText)].join("\n\n") : result;
 };
 
-/** What the model is told of the cards drawn under its reply; empty when none can be. */
-const drawnNotes = (cards: ResultCard[]) => (
-    [...new Set(cards.filter((card) => cardKind(card).canDraw(card.data)).map((card) => cardKind(card).drawnNote))].join("\n")
-);
+/** Without the card's text, unless there is nothing but the heading besides. */
+const withoutCard = (content: string, card: ResultCard) => {
+    const rest = content.replace(`\n\n${cardText(card)}`, () => "");
+
+    return rest.endsWith(":") ? content : rest;
+};
 
 /**
  * A command's result as its reply's model gets it: with a note of what is drawn right before the first card. There, small models follow
  * it; among the instructions, most replies listed every value again. Undefined when nothing is drawn.
  */
-export const withDrawnNotes = (content: string, cards: ResultCard[] = []): string | undefined => {
-    const notes = drawnNotes(cards);
+export const withDrawnNotes = (content: string, cards: ResultCard[] = [], request = ""): string | undefined => {
+    const drawn = cards.filter((card) => cardKind(card).canDraw(card.data));
 
-    if (!notes) return undefined;
+    if (!drawn.length) return undefined;
 
+    const isTold = (card: ResultCard) => cardKind(card).toldFor?.test(request) ?? true;
+    const told = drawn.filter(isTold);
+    const message = drawn.filter((card) => !isTold(card)).reduce(withoutCard, content);
+
+    if (!told.length) return message;
+
+    const notes = [...new Set(told.map((card) => cardKind(card).drawnNote))].join("\n");
     // Its start is enough: the block's end can be cut.
-    const at = content.indexOf(cardText(cards[0]).slice(0, 40));
+    const at = message.indexOf(cardText(told[0]).slice(0, 40));
 
-    return at === -1 ? `${content}\n\n${notes}` : `${content.slice(0, at)}${notes}\n\n${content.slice(at)}`;
+    return at === -1 ? `${message}\n\n${notes}` : `${message.slice(0, at)}${notes}\n\n${message.slice(at)}`;
 };

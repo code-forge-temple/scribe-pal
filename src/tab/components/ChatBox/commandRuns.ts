@@ -61,7 +61,7 @@ export const modelFor = ({latest}: RunContext, run: CommandRun) => {
 const replyToCommand = (context: RunContext, messageId: string, run: CommandRun, commandResults: CommandResults) => {
     const {chatLog, promptMessage} = context.latest.current;
     const index = chatLog.findIndex((msg) => msg.id === messageId);
-    const withNotes = withDrawnNotes(commandResults.content, commandResults.cards);
+    const withNotes = withDrawnNotes(commandResults.content, commandResults.cards, run.request);
 
     streamReply(context, [
         // How to draw only when nothing is drawn yet, or a model could draw the same chart again.
