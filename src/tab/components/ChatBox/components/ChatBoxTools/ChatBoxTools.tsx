@@ -14,6 +14,7 @@ import {startCapture} from "../../../../features/capture/captureTool";
 import {startCaptureImage} from "../../../../features/capture/captureImageTool";
 import {setChatsVisible} from "../../../../utils/chatVisibility";
 import {ATTACHED_TAG, CAPTURED_IMAGE_TAG, CAPTURED_TAG} from "../../../../utils/constants";
+import {Reference} from "../../../../utils/references";
 import {AttachedFile, ChatDialog} from "../../../../utils/types";
 import {useSeesImages} from "../../hooks/useSeesImages";
 import {ReferencesList} from "../ReferencesList";
@@ -23,39 +24,35 @@ export type CaptureDraft = {text?: string; image?: string};
 
 type ChatBoxToolsProps = {
     modelName: string;
-    capturedText: string;
-    capturedImage: string;
+    references: Reference[];
     attachedFiles: AttachedFile[];
     promptMessage: string;
     onCaptured: (dialog: "capturedText" | "capturedImage", draft: CaptureDraft) => void;
     onAttach: (files: File[]) => void;
     onShowDialog: (dialog: ChatDialog) => void;
-    onViewFile: (id: string) => void;
+    onViewAttachedFiles: () => void;
     onClearCapturedText: () => void;
     onClearCapturedImage: () => void;
-    onAttachedFilesChange: (files: AttachedFile[]) => void;
+    onClearAttachedFiles: () => void;
 };
 
-type Reference = {text: string; tooltip: string; onClick: () => void; onClose: () => void};
-
-const shownIf = (shown: boolean, reference: Reference) => (shown ? [reference] : []);
+type ReferenceActions = {tooltip: string; onClick: () => void; onClose: () => void};
 
 export const ChatBoxTools = ({
     modelName,
-    capturedText,
-    capturedImage,
+    references,
     attachedFiles,
     promptMessage,
     onCaptured,
     onAttach,
     onShowDialog,
-    onViewFile,
+    onViewAttachedFiles,
     onClearCapturedText,
     onClearCapturedImage,
-    onAttachedFilesChange,
+    onClearAttachedFiles,
 }: ChatBoxToolsProps) => {
     const fileInputRef = useRef<HTMLInputElement>(null);
-    const hasImage = Boolean(capturedImage) || attachedFiles.some(({kind}) => kind === "image");
+    const hasImage = references.includes(CAPTURED_IMAGE_TAG) || attachedFiles.some(({kind}) => kind === "image");
     const seesImages = useSeesImages(modelName, hasImage);
 
     const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -87,6 +84,14 @@ export const ChatBoxTools = ({
         });
     };
 
+    const iconClass = (reference: Reference) => (references.includes(reference) ? "icon" : "");
+
+    const referenceActions: Record<Reference, ReferenceActions> = {
+        [CAPTURED_TAG]: {tooltip: "Click to view captured text", onClick: () => onShowDialog("capturedText"), onClose: onClearCapturedText},
+        [CAPTURED_IMAGE_TAG]: {tooltip: "Click to view captured image", onClick: () => onShowDialog("capturedImage"), onClose: onClearCapturedImage},
+        [ATTACHED_TAG]: {tooltip: "Click to view attached files", onClick: onViewAttachedFiles, onClose: onClearAttachedFiles},
+    };
+
     return (
         <>
             <input
@@ -99,27 +104,16 @@ export const ChatBoxTools = ({
                 onChange={handleFileChange}
             />
             <Tools actions={[
-                {call: captureText, label: <>Capture <CaptureTxtSvg className={capturedText ? "icon" : ""} /></>, tooltip: "capture text"},
-                {call: captureImage, label: <>Capture <CaptureImgSvg className={capturedImage ? "icon" : ""} /></>, tooltip: "capture image"},
-                {call: () => fileInputRef.current?.click(), label: <>Attach <AttachSvg className={attachedFiles.length ? "icon" : ""} /></>, tooltip: "attach files"},
+                {call: captureText, label: <>Capture <CaptureTxtSvg className={iconClass(CAPTURED_TAG)} /></>, tooltip: "capture text"},
+                {call: captureImage, label: <>Capture <CaptureImgSvg className={iconClass(CAPTURED_IMAGE_TAG)} /></>, tooltip: "capture image"},
+                {call: () => fileInputRef.current?.click(), label: <>Attach <AttachSvg className={iconClass(ATTACHED_TAG)} /></>, tooltip: "attach files"},
                 {call: () => onShowDialog("prompt"), label: "Prompt", tooltip: "add prompt", icon: promptMessage ? <PromptSvg className="icon" /> : undefined},
             ]} />
-            <ReferencesList list={[
-                ...shownIf(Boolean(capturedText), {
-                    text: CAPTURED_TAG, tooltip: "Click to view captured text", onClick: () => onShowDialog("capturedText"), onClose: onClearCapturedText,
-                }),
-                ...shownIf(Boolean(capturedImage), {
-                    text: CAPTURED_IMAGE_TAG, tooltip: "Click to view captured image", onClick: () => onShowDialog("capturedImage"), onClose: onClearCapturedImage,
-                }),
-                ...shownIf(attachedFiles.length > 0, {
-                    text: ATTACHED_TAG, tooltip: "Click to view attached files",
-                    onClick: () => onViewFile(attachedFiles[0].id), onClose: () => onAttachedFilesChange([]),
-                }),
-                ...attachedFiles.map(({id, name}) => ({
-                    text: name, tooltip: `Click to view ${name}`,
-                    onClick: () => onViewFile(id), onClose: () => onAttachedFilesChange(attachedFiles.filter((file) => file.id !== id)),
-                })),
-            ]} note={hasImage && seesImages === false ? `${modelName} can't see images: a message sends it only their names.` : undefined} />
+            {/* Only what the user can type with @: the files themselves are in the dialog that @attached-files opens. */}
+            <ReferencesList
+                list={references.map((reference) => ({text: reference, ...referenceActions[reference]}))}
+                note={hasImage && seesImages === false ? `${modelName} can't see images: a message sends it only their names.` : undefined}
+            />
         </>
     );
 };

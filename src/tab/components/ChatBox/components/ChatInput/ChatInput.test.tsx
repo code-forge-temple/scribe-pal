@@ -10,13 +10,17 @@ import React, {useState} from "react";
 import {beforeEach, describe, expect, it, vi} from "vitest";
 import {fireEvent, render, screen} from "@testing-library/react";
 import {ChatInput} from "./ChatInput";
-import type {Suggestion} from "./components/ChatInputSuggestions";
+import type {MenuItems} from "./suggestions";
 
 vi.mock("../ContextGauge", () => ({ContextGauge: () => null}));
 
-type HarnessProps = {initial?: string; commands?: Suggestion[]; commandsNotice?: string; disabled?: boolean; onSend?: () => void; onPasteFiles?: (files: File[]) => void};
+type HarnessProps = Partial<MenuItems> & {initial?: string; disabled?: boolean; onSend?: () => void; onPasteFiles?: (files: File[]) => void};
 
-const Harness = ({initial = "", commands = [], commandsNotice, disabled, onSend = () => {}, onPasteFiles = () => {}}: HarnessProps) => {
+const REFERENCES: MenuItems["references"] = ["@captured-text", "@captured-image", "@attached-files"];
+
+const NO_COMMANDS: MenuItems["commands"] = [];
+
+const Harness = ({initial = "", references = REFERENCES, commands = NO_COMMANDS, commandsNotice, disabled, onSend = () => {}, onPasteFiles = () => {}}: HarnessProps) => {
     const [message, setMessage] = useState(initial);
 
     return (
@@ -25,6 +29,7 @@ const Harness = ({initial = "", commands = [], commandsNotice, disabled, onSend 
             onMessageChange={setMessage}
             onSend={onSend}
             onPasteFiles={onPasteFiles}
+            references={references}
             commands={commands}
             commandsNotice={commandsNotice}
             disabled={disabled}
@@ -182,6 +187,20 @@ describe("the chat input", () => {
         expect(input().value).toBe("@captured-image ");
         expect(menuItems()).toEqual([]);
         expect(onSend).not.toHaveBeenCalled();
+    });
+
+    it("the menu after @ follows what has data: it opens when a file is attached and closes when it's removed", () => {
+        const {rerender} = render(<Harness references={[]} />);
+
+        select(0);
+        press("@");
+        expect(menuItems()).toEqual([]);
+
+        rerender(<Harness references={["@attached-files"]} />);
+        expect(menuItems()).toEqual(["@attached-files"]);
+
+        rerender(<Harness references={[]} />);
+        expect(menuItems()).toEqual([]);
     });
 
     it("closes the menu on Escape, and Enter then sends", () => {

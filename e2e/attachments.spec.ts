@@ -26,6 +26,23 @@ const viewerOpen = async () => (await suite.app.nodes(byClass("attached-files-mo
 
 const PNG_IMAGE = and(byTag("img"), (node) => (attr(node, "src") ?? "").startsWith("data:image/png;base64,"));
 
+test("the @ menu offers only what has data", async () => {
+    const offered = () => suite.app.texts(byClass("chat-input-suggestion-value"));
+
+    await suite.app.type("@", {escape: false});
+    expect.soft(await offered(), "nothing captured or attached").toEqual([]);
+
+    await suite.app.attach([suite.file("notes.md")]);
+    await expect.poll(offered, "the files, once attached").toEqual(["@attached-files"]);
+
+    // The open menu covers the tag.
+    await suite.app.type("");
+    await suite.app.removeAttachedFilesTag();
+    await suite.app.type("@", {escape: false});
+    await expect.poll(offered, "nothing again, once removed").toEqual([]);
+    await suite.app.type("");
+});
+
 test("files of any kind attach, each stored under its own key", async () => {
     await suite.app.attach(NAMES.map(suite.file));
 
@@ -39,7 +56,7 @@ test("files of any kind attach, each stored under its own key", async () => {
     expect.soft(pending.map((file) => file.size), "sizes").toEqual(NAMES.map((name) => SAMPLE_FILES[name].length));
     expect.soft(pending.map((file) => storage[`attachedFile:${file.id}`]), "each file's bytes under its own key").toEqual(NAMES.map(b64));
     expect.soft(JSON.stringify(storage.tabs), "not in the chat box state").not.toContain(b64("notes.md"));
-    expect.soft((await tagTexts()).some((text) => text.startsWith("@attached-files")), "the reference shows").toBe(true);
+    expect.soft(await tagTexts(), "one reference for them all: only what can be typed is listed").toEqual([expect.stringMatching(/^@attached-files/)]);
 });
 
 test("a message gives the model the files and shows them as tags", async () => {

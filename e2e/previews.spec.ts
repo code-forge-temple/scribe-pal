@@ -50,7 +50,7 @@ const box = async (node: DomNode) => suite.app.call<{left: number; right: number
 
 test("a Markdown file shows formatted, and a link to one of its headings goes there, not to the page's", async () => {
     await suite.app.attach(Object.entries(FILES).map(([name, text]) => suite.writeFile(name, Buffer.from(text))));
-    await suite.app.clickTag("trip.md");
+    await suite.app.clickTag("@attached-files");
     expect.soft(await styleOf(await suite.app.withText(byTag("h1"), "Trip to London"), "fontWeight")).toBe("700");
     expect.soft(await styleOf(await suite.app.withText(byTag("p"), "More about the trip."), "marginBottom"), "paragraphs keep their distance").toBe("8px");
     expect.soft((await box(await suite.app.node(byClass("contents")))).height, "the dialog takes its share of the window").toBe(0.6 * HEIGHT);

@@ -5,12 +5,13 @@
  *    See the LICENSE file in the project root for more information.    *
  ************************************************************************/
 
-import React, {useRef, useState, useCallback} from "react";
+import React, {useRef, useState, useCallback, useMemo} from "react";
 import {usePersistentState, useGlobalStorage} from "../../hooks";
 import {ChatBoxIds, ContextUsage} from "../../utils/types";
 import {LLM_SETTINGS_STORAGE_KEY, LlmSettingsMap, withoutModelSettings} from "../../utils/llmSettings";
 import {MODEL_CONTEXT_STORAGE_KEY, ModelContextMap} from "../../utils/modelContext";
 import {withModelSwitch} from "../../utils/modelSwitch";
+import {referencesWithData} from "../../utils/references";
 import {EXTENSION_NAME} from "../../../common/constants";
 import {ChatInput} from "./components/ChatInput";
 import {ChatLog} from "./components/ChatLog";
@@ -58,6 +59,7 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
     const notify = (text: string) => setChatLog({text: `${EXTENSION_NAME}: ${text}`, sender: EXTENSION_NAME});
 
     const {attachedFiles, attach, replaceAttachedFiles, releaseFilesOf, releaseAllFiles} = useAttachedFiles({tabId, chatBoxId}, chatLog, notify);
+    const references = useMemo(() => referencesWithData({capturedText, capturedImage, attachedFiles}), [capturedText, capturedImage, attachedFiles]);
     const [contextUsage, setContextUsage] = usePersistentState<ContextUsage>("chatBoxContextUsage", {model: "", promptTokens: 0, replyTokens: 0}, {tabId, chatBoxId});
     const {isOver, dropHandlers} = useFileDrop((files) => { openBox(); attach(files); });
 
@@ -163,17 +165,16 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
                     </OpenLargeContext.Provider>
                     <ChatBoxTools
                         modelName={selectedModel}
-                        capturedText={capturedText}
-                        capturedImage={capturedImage}
+                        references={references}
                         attachedFiles={attachedFiles}
                         promptMessage={promptMessage}
                         onCaptured={showDialog}
                         onAttach={attach}
                         onShowDialog={showDialog}
-                        onViewFile={(id) => viewFile("attachedFiles", {files: attachedFiles, id})}
+                        onViewAttachedFiles={() => viewFile("attachedFiles", {files: attachedFiles, id: attachedFiles[0].id})}
                         onClearCapturedText={() => setCapturedText("")}
                         onClearCapturedImage={() => setCapturedImage("")}
-                        onAttachedFilesChange={replaceAttachedFiles}
+                        onClearAttachedFiles={() => replaceAttachedFiles([])}
                     />
                     <ChatBoxDialogs
                         openDialog={openDialog}
@@ -196,6 +197,7 @@ export const ChatBox = withShadowStyles(({tabId, chatBoxId, onRemove, coordsOffs
                         onMessageChange={setMessage}
                         onSend={() => { void sendChat(context, message, true, attachedFiles); }}
                         onPasteFiles={attach}
+                        references={references}
                         commands={commandSuggestions}
                         commandsNotice={commandsNoticeText}
                         disabled={isLLMResponding}

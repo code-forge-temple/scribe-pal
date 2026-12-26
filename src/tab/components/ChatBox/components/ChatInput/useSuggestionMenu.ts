@@ -7,24 +7,21 @@
 
 import React, {RefObject, useEffect, useState} from "react";
 import {caretPoint} from "./caret";
-import {Suggestion} from "./components/ChatInputSuggestions";
-import {MenuContent, menuContent} from "./suggestions";
+import {MenuContent, MenuItems, menuContent} from "./suggestions";
 
 type Menu = MenuContent & {position: {top: number; left: number}};
 
-type MenuOptions = {
+type MenuOptions = MenuItems & {
     inputRef: RefObject<HTMLTextAreaElement | null>;
     message: string;
     caret: number;
-    commands: Suggestion[];
-    commandsNotice?: string;
 };
 
 const STEPS = new Map([["ArrowDown", 1], ["ArrowUp", -1]]);
 
 const spot = (caret: number, message: string) => `${caret}:${message}`;
 
-export const useSuggestionMenu = ({inputRef, message, caret, commands, commandsNotice}: MenuOptions) => {
+export const useSuggestionMenu = ({inputRef, message, caret, references, commands, commandsNotice}: MenuOptions) => {
     const [menu, setMenu] = useState<Menu | null>(null);
     const [selectedIndex, setSelectedIndex] = useState(0);
     // Where Escape closed the menu. Without it, a command list arriving later reopens the menu, and Enter picks instead of sending.
@@ -38,7 +35,7 @@ export const useSuggestionMenu = ({inputRef, message, caret, commands, commandsN
     }, [message, caret, dismissedAt]);
 
     useEffect(() => {
-        const content = menuContent(message, caret, commands, commandsNotice);
+        const content = menuContent(message, caret, {references, commands, commandsNotice});
         const input = inputRef.current;
 
         if (!content || dismissedAt === spot(caret, message) || !input) {
@@ -53,7 +50,7 @@ export const useSuggestionMenu = ({inputRef, message, caret, commands, commandsN
 
         setMenu({...content, position});
         setSelectedIndex(0);
-    }, [inputRef, message, caret, commands, commandsNotice, dismissedAt]);
+    }, [inputRef, message, caret, references, commands, commandsNotice, dismissedAt]);
 
     const close = () => setMenu(null);
 

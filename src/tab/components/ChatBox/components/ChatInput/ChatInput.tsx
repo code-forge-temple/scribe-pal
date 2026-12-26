@@ -8,19 +8,18 @@
 import React, {useRef, useState} from 'react';
 import styles from "./ChatInput.scss?inline";
 import {withShadowStyles} from '../../../../utils/withShadowStyles';
-import {ChatInputSuggestions, Suggestion} from './components/ChatInputSuggestions';
+import {ChatInputSuggestions} from './components/ChatInputSuggestions';
 import {ContextGauge} from '../ContextGauge';
 import {useCaretInView} from './caret';
 import {Edit, isBrowserKey, keyEdit, pasted, withSuggestion} from './textEdits';
+import {MenuItems} from './suggestions';
 import {useSuggestionMenu} from './useSuggestionMenu';
 
-type ChatInputProps = {
+type ChatInputProps = MenuItems & {
     message: string;
     onMessageChange: (value: string) => void;
     onSend: () => void;
     onPasteFiles: (files: File[]) => void;
-    commands: Suggestion[];
-    commandsNotice?: string;
     disabled?: boolean;
     modelName: string;
     usedTokens: number;
@@ -31,6 +30,7 @@ export const ChatInput = withShadowStyles(({
     onMessageChange,
     onSend,
     onPasteFiles,
+    references,
     commands,
     commandsNotice,
     disabled = false,
@@ -39,7 +39,7 @@ export const ChatInput = withShadowStyles(({
 }: ChatInputProps) => {
     const inputRef = useRef<HTMLTextAreaElement>(null);
     const [caret, setCaret] = useState<number>(0);
-    const {menu, selectedIndex, setSelectedIndex, close, handleKey} = useSuggestionMenu({inputRef, message, caret, commands, commandsNotice});
+    const {menu, selectedIndex, setSelectedIndex, close, handleKey} = useSuggestionMenu({inputRef, message, caret, references, commands, commandsNotice});
 
     useCaretInView(inputRef, message, caret);
 

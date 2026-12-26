@@ -5,10 +5,10 @@
  *    See the LICENSE file in the project root for more information.    *
  ************************************************************************/
 
-import {SUGGESTIONS} from '../../../../utils/constants';
+import {Reference} from '../../../../utils/references';
 import {Suggestion} from './components/ChatInputSuggestions';
 
-const KEYWORD_SUGGESTIONS: Suggestion[] = SUGGESTIONS.map((value) => ({value}));
+export type MenuItems = {references: Reference[]; commands: Suggestion[]; commandsNotice?: string};
 
 export type MenuContent = {suggestions: Suggestion[]; notice?: string};
 
@@ -28,11 +28,11 @@ export const matchingSuggestions = (options: Suggestion[], typed: string): Sugge
  * What the menu offers for the word before the caret: the references after `@`, the commands after a `/` that starts the
  * message (or why there are none); null for no menu.
  */
-export const menuContent = (message: string, caret: number, commands: Suggestion[], commandsNotice?: string): MenuContent | null => {
+export const menuContent = (message: string, caret: number, {references, commands, commandsNotice}: MenuItems): MenuContent | null => {
     const words = message.slice(0, caret).split(/\s/);
     const lastWord = words.pop() || "";
     const isCommandWord = lastWord.startsWith("/") && words.every((word) => word === "");
-    const options = lastWord.startsWith("@") ? KEYWORD_SUGGESTIONS : isCommandWord ? commands : [];
+    const options = lastWord.startsWith("@") ? references.map((value) => ({value})) : isCommandWord ? commands : [];
     const suggestions = matchingSuggestions(options, lastWord);
     const notice = isCommandWord && !commands.length ? commandsNotice : undefined;
 
