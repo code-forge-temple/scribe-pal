@@ -37,6 +37,15 @@ const baseConfig = (browser, manifestFile) => ({
     },
     optimization: {
         runtimeChunk: false,
+        minimizeOptions: {
+            javascript: {
+                // Replaces webpack's own default, so it's repeated here.
+                compress: {passes: 2},
+                // Chrome refuses to inject a script with a raw U+FFFF ("It isn't UTF-8 encoded"), which temml's
+                // regular expressions have as an escape and the minifier would write out.
+                format: {ascii_only: true},
+            },
+        },
     },
     resolve: {
         extensions: [".js", ".jsx", ".ts", ".tsx"],
