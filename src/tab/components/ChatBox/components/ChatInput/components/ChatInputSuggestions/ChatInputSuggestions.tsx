@@ -7,6 +7,7 @@
 
 import React, {useLayoutEffect, useRef, useState} from 'react';
 import styles from './ChatInputSuggestions.scss?inline';
+import {windowSize} from '../../../../../../utils/windowSize';
 import {withShadowStyles} from '../../../../../../utils/withShadowStyles';
 
 
@@ -40,7 +41,7 @@ export const ChatInputSuggestions: React.FC<ChatInputSuggestionsProps> = withSha
     useLayoutEffect(() => {
         const width = listRef.current?.offsetWidth ?? 0;
 
-        setLeft(Math.max(VIEWPORT_MARGIN, Math.min(position.left, window.innerWidth - width - VIEWPORT_MARGIN)));
+        setLeft(Math.max(VIEWPORT_MARGIN, Math.min(position.left, windowSize().width - width - VIEWPORT_MARGIN)));
     }, [position.left, suggestions, notice]);
 
     return (

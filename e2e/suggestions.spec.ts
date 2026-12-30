@@ -64,3 +64,13 @@ test("Run passes on the files the conversation sent, whatever is attached now", 
     expect.soft((await suite.app.log()).filter((message) => message.command).at(-1)?.attachments?.map((file) => file.name), "the command message shows the file's tag")
         .toEqual(["pic.png"]);
 });
+
+// Later openings always fitted: the menu's stylesheet was missing only while the first one was measured.
+test("the @ menu, opened for the first time near the window's edge, stays inside it", async () => {
+    await suite.app.openChatBox({capturedText: "Some text.", chatBoxPosition: {left: "calc(100% - 530px)", top: "5px"}});
+    await suite.app.type("Why did this mission matter to the people of the time? @", {escape: false});
+
+    const menu = await suite.app.node(byClass("chat-input-suggestions"));
+
+    expect((await suite.app.edges(menu)).right).toBeLessThanOrEqual(1400 - 8);
+});
