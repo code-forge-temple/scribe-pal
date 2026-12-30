@@ -80,7 +80,18 @@ const baseConfig = (browser, manifestFile) => ({
             },
             {
                 test: /\.svg$/i,
-                use: ["@svgr/webpack"],
+                use: [{
+                    loader: "@svgr/webpack",
+                    options: {
+                        svgoConfig: {
+                            plugins: [
+                                // By default an icon as large as its viewBox loses it, and is cut instead of scaled.
+                                {name: "preset-default", params: {overrides: {removeViewBox: false}}},
+                                "prefixIds",
+                            ],
+                        },
+                    },
+                }],
                 exclude: /node_modules/,
             },
         ],

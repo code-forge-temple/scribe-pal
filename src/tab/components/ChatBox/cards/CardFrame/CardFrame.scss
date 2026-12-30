@@ -14,10 +14,10 @@
 
     .card-enlarge {
         position: absolute;
-        top: 8px;
-        right: 8px;
+        top: 6px;
+        right: 6px;
         cursor: pointer;
-        color: #888;
+        color: #555;
 
         &:hover {
             color: vars.$default-hover-color;
@@ -25,8 +25,8 @@
 
         svg {
             display: block;
-            width: 18px;
-            height: 18px;
+            width: 24px;
+            height: 24px;
         }
     }
 
@@ -101,6 +101,10 @@
 
 .dark-theme .card-frame {
     border-color: rgba(255, 255, 255, 0.15);
+
+    .card-enlarge:not(:hover) {
+        color: #ccc;
+    }
 
     a {
         color: #6cb2ff;

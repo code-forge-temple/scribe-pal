@@ -105,7 +105,11 @@ test("a new result's quakes appear one after another, and are all there after a 
 });
 
 test("they open large, as high as fits", async () => {
-    await suite.app.click((await suite.app.nodes(byClass("card-enlarge"))).at(-1)!);
+    const button = (await suite.app.nodes(byClass("card-enlarge"))).at(-1)!;
+    const [icon] = findAll(button, ({nodeName}) => nodeName === "svg");
+
+    expect.soft(attr(icon, "viewBox"), "the icon is scaled to the button, not cut").toBe("0 0 24 24");
+    await suite.app.click(button);
     await expect.poll(async () => (await suite.app.nodes(byClass("large-card-modal"))).length).toBe(1);
 
     const dialog = await suite.app.node(byClass("large-card-modal"));
