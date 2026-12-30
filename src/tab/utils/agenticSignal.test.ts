@@ -156,6 +156,18 @@ describe("command suggestions", () => {
     });
 
     it.each([
+        ["inline code", "`/earthquake any quakes near Tokyo?`"],
+        ["the label of an empty block", "```earthquake any quakes near Tokyo?\n```"],
+        ["the label of an empty block, with its slash", "``` /earthquake any quakes near Tokyo?\n\n```\n"],
+        ["a block labelled with the command", "```earthquake\n/earthquake any quakes near Tokyo?\n```"],
+    ])("get the command block when a model wrote them as %s", (_, suggestion) => {
+        const block = "```command\n/earthquake any quakes near Tokyo?\n```";
+
+        expect(withSuggestionBlock(`No live data.\n\n${suggestion}`, ["earthquake", "flight"])).toBe(`No live data.\n\n${block}`);
+        expect(withSuggestionBlock(suggestion, ["earthquake", "flight"])).toBe(block);
+    });
+
+    it.each([
         ["one already in its block", "No data.\n\n```command\n/earthquake Tokyo\n```"],
         ["a second command, after one in its block", "No data.\n\n```command\n/earthquake Tokyo\n```\n\n/flight BA117"],
         ["a command with a placeholder", "To use it, type:\n\n/earthquake <place>"],
@@ -166,6 +178,16 @@ describe("command suggestions", () => {
         ["a list of commands", "You have:\n/flight BA117\n\n/earthquake Tokyo"],
         ["a line of a block cut short", "```bash\n/earthquake Tokyo"],
         ["a line of indented code", "For example:\n\n    /earthquake Tokyo"],
+        ["a command as inline code within a sentence", "Try `/earthquake Tokyo`"],
+        ["a list of commands as inline code", "You have:\n`/flight BA117`\n`/earthquake Tokyo`"],
+        ["a list of commands in blocks labelled with them", "You have:\n\n```flight\n/flight BA117\n```\n\n```earthquake\n/earthquake Tokyo\n```"],
+        ["a list of commands as labels", "You have:\n\n```flight BA117\n```\n\n```earthquake Tokyo\n```"],
+        ["inline code that isn't a command on offer", "Look in:\n`/etc`"],
+        ["a placeholder in a block labelled with its command", "Type:\n\n```earthquake\n/earthquake <place>\n```"],
+        ["a command in a block of another language", "Type:\n\n```bash\n/earthquake Tokyo\n```"],
+        ["a block labelled with a command, of another text", "The result:\n\n```flight\nBA117 is late.\n```"],
+        ["a block labelled with a command, of several lines", "Both:\n\n```earthquake\n/earthquake Tokyo\n/earthquake Osaka\n```"],
+        ["an empty block", "Nothing:\n\n```\n```"],
     ])("leave %s as it is", (_, reply) => {
         expect(withSuggestionBlock(reply, ["earthquake", "flight"])).toBe(reply);
     });

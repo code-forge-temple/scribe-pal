@@ -207,16 +207,41 @@ const COMMAND_BLOCK = /(?:```|~~~)[ \t]*command\b/i;
 // "/weather <city>" shows how to use a command.
 const PLACEHOLDER = /<\w[^<>]*>/;
 
+const withoutCodeMarks = (line: string) => line.replace(/^`([^`]+)`$/, "$1");
+
+// A block of one line at most, at the reply's end: its label and that line.
+const LAST_BLOCK = /(?:^|\n)```([^\n`]*)\n(?:([^\n`]*)\n)?```$/;
+
+/** The command of a block labelled with it: "compound hydrazine" on an empty one, or "compound" on one with /compound hydrazine. */
+const commandOfBlock = (label: string, line: string): string => {
+    const command = label.trim().replace(/^\//, "");
+
+    if (!line) return `/${command}`;
+
+    return parseCommandMessage(line)?.command === command.toLowerCase() ? line : "";
+};
+
+const splitSuggestion = (reply: string): {before: string; suggested: string} => {
+    const text = reply.trimEnd();
+    const block = LAST_BLOCK.exec(text);
+
+    if (block) return {before: text.slice(0, block.index).trimEnd(), suggested: commandOfBlock(block[1], (block[2] ?? "").trim())};
+
+    const lines = text.split("\n");
+    const last = lines.pop() ?? "";
+
+    return {before: lines.join("\n").trimEnd(), suggested: withoutCodeMarks(last)};
+};
+
 /**
- * A finished reply whose last line is a suggested command, with the block the model left out around it. Small models
- * often leave it out, larger ones now and then, and after that in every reply: they copy their own.
+ * A finished reply that ends with a suggested command, with the command block the model left out around it, or wrote in
+ * another way: as inline code, or with the command as the block's label. Small models often do, larger ones now and then,
+ * and after that in every reply: they copy their own.
  */
 export const withSuggestionBlock = (reply: string, commands: string[]): string => {
-    const lines = reply.trimEnd().split("\n");
-    const suggested = lines.pop() ?? "";
-    const before = lines.join("\n").trimEnd();
+    const {before, suggested} = splitSuggestion(reply);
     const isCommand = (line: string) => line.startsWith("/") && commands.includes(parseCommandMessage(line)?.command ?? "");
-    const isListOfCommands = isCommand(before.split("\n").at(-1) ?? "");
+    const isListOfCommands = isCommand(splitSuggestion(before).suggested);
     const isSuggestion = isCommand(suggested) && !PLACEHOLDER.test(suggested) && !isListOfCommands;
 
     if (!isSuggestion || COMMAND_BLOCK.test(before) || hasOpenBlock(before)) return reply;
