@@ -73,6 +73,19 @@ test("a scroll up while a reply is written stays, and the button at the end foll
     await expect.poll(() => app.inputDisabled(), "the reply ends").toBe(false);
 });
 
+test("the wheel over a code block scrolls the chat too", async () => {
+    const code = `\`\`\`js\n${"let x = 1;\n".repeat(80)}\`\`\``;
+
+    await suite.app.openChatBox({chatBoxChatLog: [{id: "a", sender: "ScribePal", text: `ScribePal: Here it is.\n\n${code}`}]});
+
+    const chatLog = await suite.app.node(byClass("chat-log"));
+    const toEnd = await scrollTopOf(chatLog);
+
+    // At the chat's end, its middle is code.
+    await wheelAt(await suite.app.centre(chatLog), -200);
+    expect.soft(await scrollTopOf(chatLog)).toBe(toEnd - 200);
+});
+
 test("the wheel over the header leaves the page", async () => {
     await wheelAt(await suite.app.centre(await suite.app.node(byClass("chat-box-header"))), 600, 3);
     expect(await pageScroll()).toBe(0);

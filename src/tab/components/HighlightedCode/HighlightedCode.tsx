@@ -40,8 +40,14 @@ export const HighlightedCode = ({code, language, style}: HighlightedCodeProps) =
     prepareLanguage(language);
 
     return (
-        // `wrapLines` off, or a renderer of one's own turns it on.
-        <SyntaxHighlighter style={oneDark} language={language} customStyle={{display: "block", ...style}} wrapLines={false} renderer={drawRows}>
+        // `wrapLines` off, or a renderer of one's own turns it on. The overscroll: the wheel over code still scrolls the chat.
+        <SyntaxHighlighter
+            style={oneDark}
+            language={language}
+            customStyle={{display: "block", overscrollBehavior: "contain auto", ...style}}
+            wrapLines={false}
+            renderer={drawRows}
+        >
             {code}
         </SyntaxHighlighter>
     );
