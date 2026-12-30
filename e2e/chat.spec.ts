@@ -168,6 +168,16 @@ test("a fence with a space before 'command' is a card, and a notice after it lea
     expect.soft((await suite.app.texts(byClass("command-suggestion"))).some((text) => text.includes("Run /research: sodium batteries?")), "the card stays open").toBe(true);
 });
 
+test("a suggestion the model wrote without its block is a card too, and the model reads it with the block", async () => {
+    suite.backend.replies.push("I have no live data.\n\n/research flow batteries", "You're welcome.");
+    await suite.app.type("");
+    await suite.app.send("flow batteries?");
+    await expect.poll(async () => (await suite.app.texts(byClass("command-suggestion"))).at(-1) ?? "").toMatch(/Run \/research: flow batteries\?\s*Run\s*Skip/);
+
+    await suite.app.send("thanks");
+    expect.soft(suite.backend.lastChat.messages.at(-2)?.content).toBe("I have no live data.\n\n```command\n/research flow batteries\n```");
+});
+
 test("a switch during a command run: the model the command was sent to answers, above the line", async () => {
     await suite.app.type("");
     suite.backend.slowJobChecks = 4;

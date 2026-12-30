@@ -7,12 +7,19 @@
 
 import {EXTENSION_NAME, MESSAGE_TYPES} from "../../../common/constants";
 import {polyfillRuntimeConnect} from "../../privilegedAPIs/privilegedAPIs";
+import {withSuggestionBlock} from "../../utils/agenticSignal";
 import {getModelSettings} from "../../utils/llmSettings";
 import {withoutStamp} from "../../utils/messageTime";
 import {ContextUsage, FetchAiResponse, Message} from "../../utils/types";
 import type {ChatSession} from "./session";
 
-export type StreamOptions = {clearInput: boolean; model?: string; keepModelSystem?: boolean};
+export type StreamOptions = {
+    clearInput: boolean;
+    model?: string;
+    keepModelSystem?: boolean;
+    /** The commands the model was told it may suggest. */
+    commandNames?: string[];
+};
 
 const NO_USAGE: ContextUsage = {model: "", promptTokens: 0, replyTokens: 0};
 
@@ -23,7 +30,7 @@ const usageOf = (model: string, {promptEvalCount, evalCount}: {promptEvalCount?:
 
 export const streamReply = (session: ChatSession, conversation: Message[], pendingMessageId: string, options: StreamOptions) => {
     const {latest, pendingReplyId, setChatLog, setIsLLMResponding, setMessage, setContextUsage} = session;
-    const {clearInput, model = latest.current.selectedModel, keepModelSystem = false} = options;
+    const {clearInput, model = latest.current.selectedModel, keepModelSystem = false, commandNames = []} = options;
     const {think, temperature, contextWindow} = getModelSettings(latest.current.llmSettingsMap, model);
 
     pendingReplyId.current = pendingMessageId;
@@ -39,7 +46,10 @@ export const streamReply = (session: ChatSession, conversation: Message[], pendi
             setChatLog({text: `${EXTENSION_NAME}: Sorry, there was an error: ${response.error}`, messageId: pendingMessageId});
             setIsLLMResponding(false);
         } else {
-            setChatLog({text: withoutStamp(response.reply, response.final), thinking: response.thinking, messageId: pendingMessageId}, response.final === true);
+            const reply = withoutStamp(response.reply, response.final);
+            const text = response.final ? withSuggestionBlock(reply, commandNames) : reply;
+
+            setChatLog({text, thinking: response.thinking, messageId: pendingMessageId}, response.final === true);
 
             if (response.final) {
                 settled = true;

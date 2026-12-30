@@ -200,3 +200,26 @@ export const parseCommandSuggestion = (
 
     return parsed && commands.includes(parsed.command) ? {...parsed, message} : null;
 };
+
+// Spaces and tabs only: with line breaks, the end of any block before a line starting with "Command" would match.
+const COMMAND_BLOCK = /(?:```|~~~)[ \t]*command\b/i;
+
+// "/weather <city>" shows how to use a command.
+const PLACEHOLDER = /<\w[^<>]*>/;
+
+/**
+ * A finished reply whose last line is a suggested command, with the block the model left out around it. Small models
+ * often leave it out, larger ones now and then, and after that in every reply: they copy their own.
+ */
+export const withSuggestionBlock = (reply: string, commands: string[]): string => {
+    const lines = reply.trimEnd().split("\n");
+    const suggested = lines.pop() ?? "";
+    const before = lines.join("\n").trimEnd();
+    const isCommand = (line: string) => line.startsWith("/") && commands.includes(parseCommandMessage(line)?.command ?? "");
+    const isListOfCommands = isCommand(before.split("\n").at(-1) ?? "");
+    const isSuggestion = isCommand(suggested) && !PLACEHOLDER.test(suggested) && !isListOfCommands;
+
+    if (!isSuggestion || COMMAND_BLOCK.test(before) || hasOpenBlock(before)) return reply;
+
+    return [before, `\`\`\`${COMMAND_SUGGESTION_LANGUAGE}\n${suggested}\n\`\`\``].filter(Boolean).join("\n\n");
+};

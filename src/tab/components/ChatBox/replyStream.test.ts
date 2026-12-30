@@ -78,6 +78,17 @@ describe("streaming a reply", () => {
         expect(shown("[Thu 24 Dec 2026, 22:10 GMT+2]\nTokyo.", true)).toBe("Tokyo.");
     });
 
+    it("puts a suggested command in the block the model left out, once the reply is complete", () => {
+        const {chat, onMessage} = open({clearInput: false, commandNames: ["earthquake"]});
+        const reply = "No live data.\n\n/earthquake quakes near Tokyo";
+
+        onMessage({success: true, reply, final: false});
+        expect(chat.setChatLog).toHaveBeenLastCalledWith(expect.objectContaining({text: reply}), false);
+
+        onMessage({success: true, reply, final: true});
+        expect(chat.setChatLog).toHaveBeenLastCalledWith(expect.objectContaining({text: "No live data.\n\n```command\n/earthquake quakes near Tokyo\n```"}), true);
+    });
+
     it("keeps what stops the reply", () => {
         const close = vi.fn();
 

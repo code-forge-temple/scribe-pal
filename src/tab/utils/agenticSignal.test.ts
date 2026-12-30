@@ -17,7 +17,8 @@ import {
     isEmptyCommandResult,
     normalizeAgenticSignalUrl,
     parseCommandMessage,
-    parseCommandSuggestion
+    parseCommandSuggestion,
+    withSuggestionBlock
 } from "./agenticSignal";
 import {AttachedFile} from "./types";
 
@@ -142,5 +143,30 @@ describe("command suggestions", () => {
         expect(parseCommandSuggestion("/research x", "command", ["medical-analysis"])).toBeNull();
         expect(parseCommandSuggestion("/medical-analysis x", "bash", ["medical-analysis"])).toBeNull();
         expect(parseCommandSuggestion("/medical-analysis x\n/medical-analysis y", "command", ["medical-analysis"])).toBeNull();
+    });
+
+    it.each([
+        ["after a blank line", "I have no live data.\n\n/earthquake any quakes near Tokyo?", "I have no live data.\n\n"],
+        ["right under the text", "You can find out with:\n/earthquake any quakes near Tokyo?\n", "You can find out with:\n\n"],
+        ["as the whole reply", "/earthquake any quakes near Tokyo?", ""],
+        ["after another block", "```json\n{}\n```\n\n/earthquake any quakes near Tokyo?", "```json\n{}\n```\n\n"],
+        ["after another block and the word command", "```json\n{}\n```\n\nCommand:\n/earthquake any quakes near Tokyo?", "```json\n{}\n```\n\nCommand:\n\n"],
+    ])("get the block a model left out, %s", (_, reply, before) => {
+        expect(withSuggestionBlock(reply, ["earthquake", "flight"])).toBe(`${before}\`\`\`command\n/earthquake any quakes near Tokyo?\n\`\`\``);
+    });
+
+    it.each([
+        ["one already in its block", "No data.\n\n```command\n/earthquake Tokyo\n```"],
+        ["a second command, after one in its block", "No data.\n\n```command\n/earthquake Tokyo\n```\n\n/flight BA117"],
+        ["a command with a placeholder", "To use it, type:\n\n/earthquake <place>"],
+        ["a command that isn't on offer", "No data.\n\n/weather Tokyo"],
+        ["a path", "Look in:\n/etc/hosts"],
+        ["a command within a sentence", "Try /earthquake Tokyo"],
+        ["a command that isn't last", "/earthquake Tokyo\n\nThat shows the quakes near Tokyo."],
+        ["a list of commands", "You have:\n/flight BA117\n\n/earthquake Tokyo"],
+        ["a line of a block cut short", "```bash\n/earthquake Tokyo"],
+        ["a line of indented code", "For example:\n\n    /earthquake Tokyo"],
+    ])("leave %s as it is", (_, reply) => {
+        expect(withSuggestionBlock(reply, ["earthquake", "flight"])).toBe(reply);
     });
 });

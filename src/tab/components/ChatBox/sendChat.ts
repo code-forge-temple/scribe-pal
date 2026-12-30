@@ -59,7 +59,7 @@ const replyTo = (context: SendContext, history: ChatMessage[], userMessage: User
     streamReply(context, [
         ...systemMessage(promptMessage, commands.length ? chatCommandsPrompt(commands) : "", MESSAGE_TIME_NOTE, CHARTS_PROMPT),
         ...toConversation([...history, {sender: ROLE.USER, text: userMessage.text, sentAt, attachments: userMessage.attachments}])
-    ], pendingMessageId, {clearInput, keepModelSystem: !promptMessage.trim()});
+    ], pendingMessageId, {clearInput, keepModelSystem: !promptMessage.trim(), commandNames: commands.map(({command}) => command)});
 };
 
 /** Shared by send and re-send: `history` is the log before the user message. */
