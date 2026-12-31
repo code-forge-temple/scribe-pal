@@ -57,6 +57,8 @@ export const ChatHeader = withShadowStyles(({
     const [newModel, setNewModel] = useState<string>("");
     const [isModelDownloading, setIsModelDownloading] = useState<boolean>(false);
     const [modelDownloadedPercentage, setModelDownloadedPercentage] = useState<number>(0);
+    // The browser would show the first entry it can instead: "Refresh...". Not once there's a list: a model missing from it was deleted.
+    const isListAwaited = Boolean(selectedModel) && !models.length;
 
     const onModelDownload = (modelName: string) => {
         setNewModel(modelName);
@@ -157,6 +159,7 @@ export const ChatHeader = withShadowStyles(({
                         onMouseDown={(e) => e.stopPropagation()}
                     >
                         <option value="" disabled>Select a model...</option>
+                        {isListAwaited ? <option value={selectedModel}>{selectedModel}</option> : null}
                         {models.map((model: LlmModel, index: number) => (
                             <option key={index} value={model.name}>
                                 {model.name}
