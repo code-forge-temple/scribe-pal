@@ -212,13 +212,20 @@ const withoutCodeMarks = (line: string) => line.replace(/^`([^`]+)`$/, "$1");
 // A block of one line at most, at the reply's end: its label and that line.
 const LAST_BLOCK = /(?:^|\n)```([^\n`]*)\n(?:([^\n`]*)\n)?```$/;
 
-/** The command of a block labelled with it: "compound hydrazine" on an empty one, or "compound" on one with /compound hydrazine. */
+/**
+ * The command a block labelled with it suggests: "compound hydrazine" on an empty block, or "compound" on one holding
+ * /compound hydrazine or only hydrazine. JSON isn't an input: a model may copy a card from a command's result.
+ */
 const commandOfBlock = (label: string, line: string): string => {
     const command = label.trim().replace(/^\//, "");
 
     if (!line) return `/${command}`;
 
-    return parseCommandMessage(line)?.command === command.toLowerCase() ? line : "";
+    if (line.startsWith("/")) return parseCommandMessage(line)?.command === command.toLowerCase() ? line : "";
+
+    const isInput = !/\s/.test(command) && !/^[{[]/.test(line);
+
+    return isInput ? `/${command} ${line}` : "";
 };
 
 const splitSuggestion = (reply: string): {before: string; suggested: string} => {
